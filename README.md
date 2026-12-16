@@ -15,3 +15,6 @@ Programas automáticos: uma linha por etapa (COMANDO | regex da resposta complet
 ## Compilação
 
 Java 17, Gradle 8.9, Android SDK 35, AGP 8.7.3. Execute bash tests/run.sh e gradle :app:assembleDebug. Dependência USB Serial via JitPack. Comunicação e comandos ainda precisam ser validados com hardware real.
+
+## Versão 0.3.0
+Interface de quatro abas (Manual, Automático, Serial e Ajustes), temas claro/escuro, LEDs das entradas, estados consultados separados da proposta local, telemetria e histórico de corrente. O monitoramento automático é opcional, em primeiro plano na aba Manual, após confirmação do perfil. As medições exigem unidades explícitas e respostas não reconhecidas ficam indisponíveis; nenhuma medição é calculada a partir de valores simulados. Os comandos e mapeamento de bits devem ser conferidos na bancada. A assinatura debug dos builds de CI pode variar: se a atualização falhar, desinstale a versão anterior (dados locais serão perdidos) ou mantenha um keystore privado persistente para versões futuras.
