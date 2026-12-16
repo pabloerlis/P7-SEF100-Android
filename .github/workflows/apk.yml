@@ -4,22 +4,45 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Use preinstalled Android SDK
+        shell: bash
+        run: |
+          test -d "$ANDROID_HOME"
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - run: bash tests/run.sh
       - run: gradle --no-daemon :app:assembleDebug
+      - name: Prepare installable APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk SEF100-Diagnostic.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SEF100-Diagnostic-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: SEF100-Diagnostic.apk
           if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SEF100-Diagnostic-debug
+      - name: Publish public APK prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v0.2.0-build.${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          gh release create "$TAG" SEF100-Diagnostic.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SEF100 Diagnostic $TAG" --prerelease --notes "APK de depuração assinado automaticamente. Comunicação USB e API TEXTO ainda não validadas em bancada."
