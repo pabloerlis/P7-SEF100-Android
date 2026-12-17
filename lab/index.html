@@ -4,37 +4,103 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="sef100-lab-bridge" content="1">
-<meta name="sef100-lab-version" content="0.4.1">
+<meta name="sef100-lab-version" content="0.5.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SEF100 Lab</title>
 <style>
 :root{color-scheme:dark;--bg:#0d1522;--panel:#172233;--raised:#233246;--ink:#eff6ff;--sub:#a1b4ca;--line:#32445b;--accent:#2489d0;--on:#17995f;--bad:#e86c76;--warn:#e4b45c}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}body.light{color-scheme:light;--bg:#edf3f8;--panel:#fff;--raised:#e7eef5;--ink:#16283b;--sub:#536981;--line:#cbd9e7;--accent:#176fae;--on:#13814e;--bad:#b53846;--warn:#9b680a}header{padding:15px 15px 10px;background:var(--bg);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}h1{font-size:26px;margin:0;font-weight:760;letter-spacing:-.7px}h2{font-size:18px;margin:0 0 8px}p{margin:6px 0;line-height:1.45}.muted,small{color:var(--sub);font-size:12px}.head{display:flex;justify-content:space-between;align-items:center;gap:8px}.pill{background:var(--raised);border:1px solid var(--line);padding:7px 10px;border-radius:100px;font-size:12px;font-weight:700}.ok{color:var(--on)}.bad{color:var(--bad)}.warn{color:var(--warn)}nav,.row{display:flex;gap:7px;margin-top:8px;align-items:stretch}nav button,.row button{flex:1;min-width:0}button,input,select,textarea{font:inherit;color:var(--ink);border:1px solid var(--line);background:var(--raised);border-radius:10px;padding:10px;min-width:0}button{font-size:13px;font-weight:650;min-height:43px;cursor:pointer}button:disabled{opacity:.42;cursor:default}button.primary,nav button.active{background:var(--accent);border-color:transparent;color:white}button.danger{border-color:var(--bad);color:var(--bad)}button.on{background:var(--on);color:white;border-color:transparent}button.pending{outline:2px solid var(--warn);outline-offset:-2px}button.full{width:100%;margin-top:8px}main{padding:12px 14px 30px;max-width:800px;margin:auto}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px;margin-bottom:11px}.grid{display:grid;gap:6px}.outputs{grid-template-columns:repeat(6,minmax(0,1fr));margin:10px 0}.outputs button{min-height:52px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:3px;gap:4px}.outputs b{font-size:15px}.outputs span{font-size:12px;font-weight:500}.inputs{grid-template-columns:repeat(8,minmax(0,1fr));margin:10px 0}.led{text-align:center;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:8px 1px;font-size:11px;color:var(--sub)}.led i{display:block;width:13px;height:13px;border-radius:50%;border:1px solid var(--sub);margin:0 auto 5px}.led.active i{background:var(--on);border-color:var(--on);box-shadow:0 0 6px var(--on)}.led.active{color:var(--ink)}.led.unknown i{border-style:dashed;opacity:.45}.metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0}.metric{background:var(--raised);border-radius:10px;padding:9px}.metric strong{display:block;font-size:19px;overflow-wrap:anywhere;margin:5px 0}.metric small{display:block}label{display:block;margin:8px 0;color:var(--sub);font-size:12px}label input:not([type=checkbox]),label select,textarea{display:block;width:100%;margin-top:4px}input[type=checkbox]{accent-color:var(--accent)}textarea{min-height:130px;font:12px ui-monospace,monospace;resize:vertical}#log{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;min-height:250px;max-height:55vh;background:#08111b;color:#a3e7bb;border-radius:10px;padding:10px;font:12px ui-monospace,monospace}#chart{width:100%;height:78px;display:block}.hidden,[hidden]{display:none!important}.status{font-size:12px;min-height:18px;color:var(--sub)}.rate{font-variant-numeric:tabular-nums}.models button{padding:5px}.hint{font-size:12px;color:var(--sub)}.split{display:flex;align-items:center;justify-content:space-between;gap:7px}.split h2{margin:0}.wide{width:100%}.spacer{height:5px}
+
+/* Interface limitada ao viewport. Páginas independentes e grade responsiva. */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;font-size:13px}
+header{position:static;flex:none;padding:5px 10px 4px}
+h1{font-size:19px;letter-spacing:-.3px}h2{font-size:15px;margin:0}p{margin:0;line-height:1.25}
+.head{min-height:26px}.head small{display:none}.pill{padding:4px 7px;font-size:10px;white-space:nowrap}
+.status{min-height:0;height:15px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:5px}
+button,input,select,textarea{padding:5px 7px;border-radius:7px;font-size:12px}button{min-height:34px;line-height:1.12}
+nav button{padding:3px 1px;font-size:11px;min-height:33px;white-space:nowrap}
+main{flex:1;min-height:0;max-width:none;width:100%;margin:0;padding:7px 10px 9px;overflow:hidden}
+section{height:100%;min-height:0;display:flex;flex-direction:column;gap:7px}
+.card{min-height:0;min-width:0;margin:0;padding:8px;border-radius:12px;display:flex;flex-direction:column;gap:5px}
+.row{margin:0;gap:5px}.row button{min-height:33px}button.full{margin:0}
+.grid{gap:4px}.outputs{margin:0;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));flex:1;min-height:0}
+.outputs button{min-height:0;padding:2px;gap:2px;flex-direction:row;justify-content:space-evenly}.outputs b{font-size:13px}.outputs span{font-size:11px}
+.inputs{margin:0;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));flex:1;min-height:0}
+.led{padding:2px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:10px;gap:3px}.led i{width:10px;height:10px;margin:0}
+.hint,.muted,small{font-size:11px;line-height:1.2}.raw{font:10px ui-monospace,monospace;overflow-wrap:anywhere}
+#manual .out-card{flex:1.65}#manual .in-card{flex:1}
+#manual .card .split{flex:none}#outSummary,#inSummary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#outRaw{display:none}#rateNote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#manual label{margin:0;display:inline-flex;gap:4px;align-items:center}
+#manual .hint{font-size:10px}#initZero{white-space:normal;min-height:30px}
+#board .card,#meter .card,#serial .card,#auto .card,#settings .card{flex:1}
+#board .card,#meter .card{justify-content:flex-start}
+#chart{flex:1;min-height:45px;height:auto;max-height:200px}
+.metrics{margin:0}.metric{padding:8px}.metric strong{font-size:clamp(15px,4.5vw,23px);margin:4px 0}
+label{margin:0;font-size:11px}label input:not([type=checkbox]),label select,textarea{margin:3px 0 0}
+.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.subnav{display:flex;gap:5px;flex:none}.subnav button{flex:1}.subnav button.active{background:var(--accent);color:white;border-color:transparent}
+.panel{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+textarea{flex:1;min-height:35px;resize:none;white-space:pre-wrap;overflow-wrap:anywhere}
+#log{flex:1;min-height:0;max-height:none;margin:0;overflow:hidden;padding:7px;font:11px/15px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#serial .command-row{display:flex;gap:5px}#command{flex:1;width:0}
+#programStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#settings .card{overflow:hidden}.version-info{overflow-wrap:anywhere}
+#manualParts{display:none}
+@media (max-height:420px){
+  header{padding:2px 8px}h1{font-size:16px}.head{min-height:20px}.status{height:12px;line-height:12px}
+  nav{margin-top:2px}nav button{min-height:28px}
+  main{padding:4px 7px}.card{padding:5px;gap:4px}section{gap:4px}
+  #manualParts{display:flex}#manual[data-part="out"] .in-card,#manual[data-part="in"] .out-card{display:none}
+  #manual .out-card,#manual .in-card{flex:1}
+  #manual .hint:not(#rateNote){display:none}
+  #manual #outSummary,#manual #inSummary{display:none}
+  #manual .outputs button{gap:1px}
+  #manual .outputs{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+  #manual .inputs{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .row button,button{min-height:29px}.subnav button{min-height:27px}
+  #chart{min-height:25px}.metric strong{margin:0}
+  .short-hide{display:none!important}
+}
+@media (max-height:260px) and (min-width:500px){
+  header .head{display:none}#manual .outputs{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+  #manual .inputs{grid-template-columns:repeat(16,minmax(0,1fr));grid-template-rows:1fr}
+  #manual .led{flex-direction:row}
+  .field-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #auto .pattern-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  #auto .pattern-grid .row{display:contents}
+}
 </style>
 </head>
 <body>
 <header>
-<div class="head"><div><h1>SEF100 / Lab</h1><small>16IN24OUT · Sandretto · TEXTO</small></div><span id="usb" class="pill">USB OFF</span></div>
-<p id="status" class="status">Aguardando ponte nativa…</p>
-<div class="row"><button id="connect" class="primary">Conectar USB</button><button id="disconnect" disabled>Desconectar</button></div>
-<nav id="nav"><button data-page="manual" class="active">Manual</button><button data-page="auto">Automático</button><button data-page="serial">Serial</button><button data-page="settings">Ajustes</button></nav>
+<div class="head"><h1>SEF100 / Lab</h1><span id="usb" class="pill">USB OFF</span></div>
+<p id="status" class="status" title="Estado da comunicação">Aguardando ponte nativa…</p>
+<div id="legacyUsb" class="row" hidden><button id="connect" class="primary">Conectar USB</button><button id="disconnect" disabled>Desconectar</button></div>
+<nav id="nav"><button data-page="manual" class="active">I/O</button><button data-page="board">Placa</button><button data-page="meter">INA</button><button data-page="auto">Testes</button><button data-page="serial">Serial</button><button data-page="settings">Ajustes</button></nav>
 </header>
 <main>
-<section id="manual">
-<div class="card"><div class="split"><h2>Placa e comunicação</h2><span id="ack" class="pill">ACK —</span></div><p class="muted">Modelo consultado: <b id="modelValue">—</b></p><div class="row models" id="models"></div><div class="row"><button id="modelRead" data-link>Modelo?</button><button id="ackRead" data-link>ACK?</button></div><p class="hint">Seleção e consultas auxiliares usam a sintaxe de referência, ainda não confirmada na placa.</p></div>
-<div class="card"><div class="split"><h2>Saídas digitais</h2><span id="outState" class="pill">Sem sincronismo</span></div><p id="outSummary" class="muted">Conecte e sincronize o estado dos 24 bits.</p><div id="outputs" class="grid outputs"></div><div class="row"><button id="allOn" data-output>Todas ON</button><button id="allOff" data-output>Todas OFF</button><button id="outRead" data-link>Sincronizar</button></div><p class="hint">Cada toque envia os 24 bits completos. Contorno amarelo: escrita pendente. Verde: último estado confirmado pela API.</p><p id="outRaw" class="muted">OUT=—</p><button id="initZero" class="full danger" hidden>Inicializar explicitamente com 24 zeros</button></div>
-<div class="card"><div class="split"><h2>Entradas digitais</h2><span id="rate" class="pill rate">— Hz</span></div><p id="inSummary" class="muted">Sem leitura</p><div id="inputs" class="grid inputs"></div><p id="rateNote" class="hint">Leitura automática ao conectar · alvo 10 Hz · mínimo desejado 4 Hz</p><label><input type="checkbox" id="live" checked> Monitorar entradas continuamente</label></div>
-<div class="card"><div class="split"><h2>Instrumentação</h2><button id="measure" data-link>Consultar</button></div><div class="grid metrics"><div class="metric"><small>Tensão</small><strong id="voltage">—</strong><small>V</small></div><div class="metric"><small>Corrente</small><strong id="current">—</strong><small>mA</small></div><div class="metric"><small>Potência</small><strong id="power">—</strong><small>W</small></div></div><canvas id="chart" aria-label="Gráfico de corrente"></canvas><label><input id="aux" type="checkbox"> Consultar ACK e consumo periodicamente (opcional)</label><p class="hint">Somente valores recebidos com unidades inequívocas. Comandos auxiliares configuráveis em Ajustes.</p></div>
-<button id="reset" class="full danger" data-link>RESET GERAL</button><p class="hint">Use somente em bancada isolada. Parar ou desconectar não garante desligamento das saídas.</p>
+<section id="manual" data-part="out">
+<div class="subnav" id="manualParts"><button data-manual-part="out" class="active">24 saídas</button><button data-manual-part="in">16 entradas</button></div>
+<div class="card out-card"><div class="split"><h2>24 saídas</h2><span id="outState" class="pill">Sem sincronismo</span></div><p id="outSummary" class="muted">Conecte e sincronize.</p><div id="outputs" class="grid outputs"></div><div class="row"><button id="allOn" data-output>ON</button><button id="allOff" data-output>OFF</button><button id="outRead" data-link>Sincronizar</button></div><p id="outRaw" class="muted raw">OUT=—</p><button id="initZero" class="full danger" hidden>Inicializar 24 zeros</button></div>
+<div class="card in-card"><div class="split"><h2>16 entradas</h2><span id="rate" class="pill rate">— Hz</span></div><p id="inSummary" class="muted">Sem leitura</p><div id="inputs" class="grid inputs"></div><div class="split"><label><input type="checkbox" id="live" checked> Ao vivo</label><span id="rateNote" class="hint">Alvo 10 Hz · mínimo 4 Hz</span></div></div>
 </section>
+<section id="board" hidden><div class="card"><div class="split"><h2>Modelo da placa</h2><span id="ack" class="pill">ACK —</span></div><p class="muted">Modelo consultado: <b id="modelValue">—</b></p><div class="row models" id="models"></div><div class="row"><button id="modelRead" data-link>Modelo?</button><button id="ackRead" data-link>ACK?</button></div><p class="hint short-hide">Comandos auxiliares de referência, ainda sujeitos à validação no firmware.</p><button id="reset" class="full danger" data-link>RESET GERAL</button><p class="hint short-hide">Somente bancada isolada. Desconectar não garante desligamento das saídas.</p></div></section>
+<section id="meter" hidden><div class="card"><div class="split"><h2>Instrumentação</h2><button id="measure" data-link>Consultar</button></div><div class="grid metrics"><div class="metric"><small>Tensão</small><strong id="voltage">—</strong><small>V</small></div><div class="metric"><small>Corrente</small><strong id="current">—</strong><small>mA</small></div><div class="metric"><small>Potência</small><strong id="power">—</strong><small>W</small></div></div><canvas id="chart" aria-label="Gráfico de corrente"></canvas><label><input id="aux" type="checkbox"> Consultas automáticas ACK / consumo</label><p class="hint short-hide">Somente leituras reconhecidas, sem valores simulados.</p></div></section>
 <section id="auto" hidden>
-<div class="card"><h2>Programas automáticos</h2><p class="muted">Gerar sequências editáveis. As escritas OUT são validadas pela resposta exata.</p><div class="row"><button data-pattern="walk">Walking Bit</button><button data-pattern="zero">Walking Zero</button></div><div class="row"><button data-pattern="alternate">Alternados</button><button data-pattern="burn">Burn-in</button></div><button id="pingProgram" class="full">Teste PING</button></div>
-<div class="card"><h2>Editor de sequência</h2><label>Intervalo do gerador (ms)<input id="delay" type="number" min="0" max="60000" value="500"></label><label>Repetições (1–1000)<input id="reps" type="number" min="1" max="1000" value="1"></label><textarea id="program" spellcheck="false">PING | PONG</textarea><p class="hint">COMANDO | regex da linha esperada, WAIT ms ou # comentário. OUT: exige 24 bits e confirmação OUT= idêntica.</p><div class="row"><button id="saveProgram">Salvar</button><button id="validateProgram">Validar</button></div><div class="row"><button id="runProgram" class="primary" data-link>Executar</button><button id="stopProgram" class="danger" disabled>Parar</button></div><p id="programStatus" class="muted">Nenhum programa em execução.</p></div>
+<div class="subnav"><button data-auto-part="patterns" class="active">Padrões</button><button data-auto-part="editor">Editor</button></div>
+<div class="card"><div id="auto-patterns" class="panel"><h2>Programas automáticos</h2><div class="pattern-grid"><div class="row"><button data-pattern="walk">Walking Bit</button><button data-pattern="zero">Walking Zero</button></div><div class="row"><button data-pattern="alternate">Alternados</button><button data-pattern="burn">Burn-in</button></div><button id="pingProgram" class="full">Teste PING</button></div><div class="field-grid"><label>Intervalo (ms)<input id="delay" type="number" min="0" max="60000" value="500"></label><label>Repetições<input id="reps" type="number" min="1" max="1000" value="1"></label></div><p class="hint short-hide">Escolha um padrão e confira a sequência no editor.</p></div>
+<div id="auto-editor" class="panel" hidden><div class="split"><h2>Sequência TEXTO</h2><span id="editorPage" class="muted">1/1</span></div><textarea id="program" hidden spellcheck="false">PING | PONG</textarea><textarea id="programView" aria-label="Editor da página do programa" spellcheck="false"></textarea><div class="row"><button id="editorPrev">◀</button><button id="editorNext">▶</button><button id="editorAdd">+ Página</button><button id="saveProgram">Salvar</button><button id="validateProgram">Validar</button></div></div>
+<div class="row"><button id="runProgram" class="primary" data-link>Executar</button><button id="stopProgram" class="danger" disabled>Parar</button></div><p id="programStatus" class="muted">Nenhum programa em execução.</p></div>
 </section>
-<section id="serial" hidden><div class="card"><h2>Terminal serial</h2><div class="row"><button id="help" data-link>HELP</button><button id="ping" data-link>PING</button></div><label>Comando TEXTO<input id="command" autocomplete="off" spellcheck="false" placeholder="IN?"></label><button id="send" class="full primary" data-link>Enviar comando</button><pre id="log"></pre><div class="row"><button id="clear">Limpar</button><button id="copy">Selecionar log</button></div></div></section>
+<section id="serial" hidden><div class="card"><div class="split"><h2>Terminal</h2><span id="logPage" class="muted">Ao vivo</span></div><div class="row"><button id="help" data-link>HELP</button><button id="ping" data-link>PING</button><button id="clear">Limpar</button><button id="copy">Copiar</button></div><div class="command-row"><input id="command" autocomplete="off" spellcheck="false" placeholder="IN?"><button id="send" class="primary" data-link>Enviar</button></div><pre id="log"></pre><div class="row"><button id="logPrev">◀ Anterior</button><button id="logNext">Próxima ▶</button><button id="logLive">Ao vivo</button></div></div></section>
 <section id="settings" hidden>
-<div class="card"><h2>Comunicação</h2><p id="nativeHint" class="hint" hidden>Baud e terminador são configurados na seleção USB nativa, após escolher o dispositivo.</p><label>Baud rate (conforme firmware)<input id="baud" type="number" min="300" max="2000000" placeholder="Informe o valor usado"></label><label>Terminador<select id="ending"><option>LF</option><option>CRLF</option><option>CR</option></select></label><label>Timeout (ms)<input id="timeout" type="number" min="50" max="60000" value="1000"></label><label>Intervalo de IN? (ms)<input id="interval" type="number" min="25" max="250" value="100"></label><label><input id="syncOnConnect" type="checkbox"> Consultar OUT? ao conectar (opcional)</label><p class="hint">OUT? ainda não foi confirmado no firmware. Ative a sincronização automática se a consulta funcionar; caso contrário, use Sincronizar manualmente ou uma inicialização explicitamente autorizada. IN? é monitorado ao conectar.</p><label>Comando de ACK<input id="ackCommand" value="ACK?"></label><label>Comando de consumo<input id="measureCommand" value="CURRENT?"></label><button id="saveSettings" class="full primary">Salvar ajustes</button></div>
-<div class="card"><h2>Aparência e versão</h2><button id="theme" class="full">Alternar tema claro/escuro</button><p>APK Lab <b id="nativeVersion">1.0</b> · Interface <b id="version">0.4.1</b></p><p id="sha" class="muted"></p><p class="hint">Atualizar, Anterior e Original estão na barra nativa acima. Desconecte o USB para atualizar. O Lab funciona offline com a última versão armazenada.</p></div>
-</section>
+<div class="subnav"><button data-settings-part="comm" class="active">Serial</button><button data-settings-part="api">API</button><button data-settings-part="about">Lab</button></div>
+<div class="card"><div id="settings-comm" class="panel"><h2>Comunicação</h2><p id="nativeHint" class="hint" hidden>Baud e terminador definidos na conexão nativa.</p><div class="field-grid"><label>Baud rate<input id="baud" type="number" min="300" max="2000000" placeholder="—"></label><label>Terminador<select id="ending"><option>LF</option><option>CRLF</option><option>CR</option></select></label><label>Timeout (ms)<input id="timeout" type="number" min="50" max="60000" value="1000"></label><label>IN? (ms)<input id="interval" type="number" min="25" max="250" value="100"></label></div><label><input id="syncOnConnect" type="checkbox"> Consultar OUT? ao conectar</label><p class="hint short-hide">Ative somente se OUT? funcionar no firmware.</p></div>
+<div id="settings-api" class="panel" hidden><h2>Comandos auxiliares</h2><label>ACK<input id="ackCommand" value="ACK?"></label><label>Consumo<input id="measureCommand" value="CURRENT?"></label><p class="hint short-hide">Sintaxe auxiliar configurável. IN? e OUT: preservados.</p></div>
+<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.0</b></p><p id="sha" class="muted"></p><button id="theme" class="full">Alternar tema claro/escuro</button><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
+<button id="saveSettings" class="full primary">Salvar ajustes</button></div></section>
 </main>
 <script id="protocol">
 "use strict";
@@ -56,16 +122,41 @@ const $=id=>document.getElementById(id),zero="0".repeat(24),host=window.NativeLa
 let connected=false,opening=false,inFlight=false,confirmed=null,desired=null,writePending=false,inputs=null,activePage="manual",pollAt=0,auxAt=0,lastIn=0,connectAt=0,readTimes=[],readSamples=[],jobs=[],program=null,programEpoch=0,seq=0,pending=null,loopTimer=null,auxTurn=0,session=0;
 const outputs=[],leds=[];const now=()=>performance.now();
 const configKeys=["baud","ending","timeout","interval","ackCommand","measureCommand","syncOnConnect"];
-function setStatus(s){$("status").textContent=s;}
-function log(s){const box=$("log");box.textContent=(box.textContent+s+"\n").slice(-40000);box.scrollTop=box.scrollHeight;}
+function setStatus(s){$("status").textContent=s;$("status").title=s;}
+let logHistory=[],logOffset=0;
+function renderLog(){
+  const box=$("log");if(box.clientHeight<15)return;
+  const lineCount=Math.max(1,Math.floor((box.clientHeight-14)/15));
+  const chars=Math.max(10,Math.floor((box.clientWidth-14)/7));
+  const wrapped=logHistory.flatMap(s=>{const a=[];for(let i=0;i<s.length;i+=chars)a.push(s.slice(i,i+chars));return a.length?a:[""];});
+  const maxOffset=Math.max(0,wrapped.length-lineCount);logOffset=Math.min(logOffset,maxOffset);
+  const end=wrapped.length-logOffset,start=Math.max(0,end-lineCount);
+  box.textContent=wrapped.slice(start,end).join("\n");
+  $("logPage").textContent=logOffset?"Histórico · "+(start+1)+"–"+end:"Ao vivo";
+  $("logPrev").disabled=start===0;$("logNext").disabled=logOffset===0;
+}
+function log(s){logHistory.push(s);while(logHistory.length>600)logHistory.shift();if(activePage==="serial")renderLog();}
 function numeric(id,lo,hi){const raw=$(id).value,n=Number(raw);if(!raw.trim()||!Number.isInteger(n)||n<lo||n>hi)throw Error(id+": informe "+lo+"–"+hi);return n;}
 function cfg(){return {timeout:numeric("timeout",50,60000),interval:numeric("interval",25,250)};}
 function store(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function get(k,d){try{return localStorage.getItem(k)??d;}catch(e){return d;}}
 for(const k of configKeys){let el=$(k),v=get(k,null);if(v!==null){if(el.type==="checkbox")el.checked=v==="true";else el.value=v;}}
 $("program").value=get("program",$("program").value);
+let editorPages=[],editorIndex=0;
+function resetEditor(){const lines=$("program").value.split("\n");editorPages=[];for(let i=0;i<lines.length;i+=5)editorPages.push(lines.slice(i,i+5).join("\n"));if(!editorPages.length)editorPages=[""];editorIndex=0;renderEditor();}
+function renderEditor(){if(!editorPages.length)return;$("programView").value=editorPages[editorIndex];$("editorPage").textContent=(editorIndex+1)+"/"+editorPages.length;$("editorPrev").disabled=editorIndex===0;$("editorNext").disabled=editorIndex===editorPages.length-1;}
+function syncEditor(){editorPages[editorIndex]=$("programView").value;$("program").value=editorPages.join("\n");}
+$("programView").oninput=syncEditor;
+$("editorPrev").onclick=()=>{syncEditor();if(editorIndex>0)editorIndex--;renderEditor();};
+$("editorNext").onclick=()=>{syncEditor();if(editorIndex<editorPages.length-1)editorIndex++;renderEditor();};
+$("editorAdd").onclick=()=>{syncEditor();editorPages.splice(editorIndex+1,0,"");editorIndex++;renderEditor();};
+resetEditor();
 if(get("theme","dark")==="light")document.body.classList.add("light");
-function switchPage(name){activePage=name;for(const n of ["manual","auto","serial","settings"])$(n).hidden=n!==name;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===name));if(name==="manual")drawChart();}
+function switchPage(name){activePage=name;for(const n of ["manual","board","meter","auto","serial","settings"])$(n).hidden=n!==name;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===name));if(name==="meter")drawChart();if(name==="serial")renderLog();if(name==="auto")renderEditor();}
+function selectPart(group,name,names){for(const n of names)$(group+"-"+n).hidden=n!==name;document.querySelectorAll("[data-"+group+"-part]").forEach(b=>b.classList.toggle("active",b.getAttribute("data-"+group+"-part")===name));if(group==="auto"&&name==="editor")renderEditor();if(group==="settings")$("saveSettings").hidden=name==="about";}
+document.querySelectorAll("[data-manual-part]").forEach(b=>b.onclick=()=>{$("manual").dataset.part=b.dataset.manualPart;document.querySelectorAll("[data-manual-part]").forEach(x=>x.classList.toggle("active",x===b));});
+document.querySelectorAll("[data-auto-part]").forEach(b=>b.onclick=()=>selectPart("auto",b.dataset.autoPart,["patterns","editor"]));
+document.querySelectorAll("[data-settings-part]").forEach(b=>b.onclick=()=>selectPart("settings",b.dataset.settingsPart,["comm","api","about"]));
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>switchPage(b.dataset.page));
 function hasWork(){return Boolean(program||jobs.length||writePending);}
 function refresh(){
@@ -79,9 +170,9 @@ function refresh(){
   $("outState").textContent=desired===null?"Sem sincronismo":writePending||desired!==confirmed?"Pendente":"Confirmado";
   $("outState").className="pill "+(desired===null?"":desired!==confirmed||writePending?"warn":"ok");
   $("outRaw").textContent="OUT="+(confirmed??"—");
-  $("outSummary").textContent=desired===null?"Sincronize ou inicialize explicitamente antes de acionar.":desired.split("").filter(x=>x==="1").length+"/24 bits em 1 · estado solicitado";
+  $("outSummary").textContent=desired===null?"Sincronize ou inicialize antes de acionar.":desired.split("").filter(x=>x==="1").length+"/24 bits em 1";
   for(let i=0;i<24;i++){const b=outputs[i];if(!b)continue;const d=desired?.[i],c=confirmed?.[i];b.disabled=!allow;b.classList.toggle("on",c==="1");b.classList.toggle("pending",d!==undefined&&d!==c);b.querySelector("span").textContent=d??"—";b.setAttribute("aria-pressed",d==="1"?"true":"false");}
-  $("inSummary").textContent=inputs===null?"Sem leitura recente":inputs.split("").filter(x=>x==="1").length+"/16 bits em 1 · IN="+inputs;
+  $("inSummary").textContent=inputs===null?"Sem leitura recente":inputs.split("").filter(x=>x==="1").length+"/16 bits em 1";
   for(let i=0;i<16;i++){if(leds[i]){leds[i].classList.toggle("active",inputs?.[i]==="1");leds[i].classList.toggle("unknown",inputs===null);}}
 }
 for(let i=0;i<24;i++){let b=document.createElement("button");b.innerHTML="<b>"+String(i+1).padStart(2,"0")+"</b><span>—</span>";b.onclick=()=>{if(!connected||desired===null||program)return;setOutputs(desired.slice(0,i)+(desired[i]==="1"?"0":"1")+desired.slice(i+1));};$("outputs").append(b);outputs.push(b);}
@@ -96,7 +187,7 @@ function transport(cmd,prefix="",quiet=0){
 }
 window.LabHost={
   state(s){
-    const was=connected;connected=s.connected;opening=s.opening;if(s.nativeUsb){$("nativeHint").hidden=false;$("baud").readOnly=true;$("ending").disabled=true;if(s.baud>0)$("baud").value=s.baud;if(s.ending)$("ending").value=s.ending;$("nativeVersion").textContent=s.nativeVersion||"1.0.2";}$("version").textContent=s.version;$("sha").textContent=s.sha?"Git blob "+s.sha.slice(0,12):"";setStatus(s.message);
+    const was=connected;connected=s.connected;opening=s.opening;if(s.nativeUsb){$("legacyUsb").hidden=true;$("nativeHint").hidden=false;$("baud").readOnly=true;$("ending").disabled=true;if(s.baud>0)$("baud").value=s.baud;if(s.ending)$("ending").value=s.ending;$("nativeVersion").textContent=s.nativeVersion||"1.0.2";}$("version").textContent=s.version;$("sha").textContent=s.sha?"Git blob "+s.sha.slice(0,12):"";setStatus(s.message);
     if(!connected){if(was||pending){session++;if(pending){pending.reject(Error(s.message));pending=null;}jobs=[];program=null;programEpoch++;clearHardware();}}
     else if(!was){session++;clearHardware();connectAt=now();pollAt=now();auxAt=now()+700;if($("syncOnConnect").checked)jobs.push({cmd:"OUT?",quiet:0,prefix:"OUT="});}
     refresh();schedule(0);
@@ -107,7 +198,7 @@ function fmt(v){return Number(v.toFixed(3)).toString();}
 function displayMetrics(lines){const m=Protocol.metrics(lines);$("voltage").textContent=m.v===null?"—":fmt(m.v);$("current").textContent=m.a===null?"—":fmt(m.a);$("power").textContent=m.w===null?"—":fmt(m.w);if(m.a!==null){readSamples.push(m.a);if(readSamples.length>60)readSamples.shift();drawChart();}}
 function drawChart(){const c=$("chart"),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;const d=devicePixelRatio||1;c.width=w*d;c.height=h*d;const ctx=c.getContext("2d");ctx.scale(d,d);const style=getComputedStyle(document.body),line=style.getPropertyValue("--line"),on=style.getPropertyValue("--on"),sub=style.getPropertyValue("--sub");ctx.strokeStyle=line;for(let i=0;i<4;i++){const y=8+(h-16)*i/3;ctx.beginPath();ctx.moveTo(6,y);ctx.lineTo(w-6,y);ctx.stroke();}if(!readSamples.length){ctx.fillStyle=sub;ctx.font="12px system-ui";ctx.fillText("Sem amostras",12,h/2);return;}let lo=Math.min(...readSamples),hi=Math.max(...readSamples);if(lo===hi){lo-=1;hi+=1;}ctx.strokeStyle=on;ctx.lineWidth=2;ctx.beginPath();readSamples.forEach((v,i)=>{const x=8+(w-16)*i/Math.max(1,readSamples.length-1),y=h-8-(v-lo)/(hi-lo)*(h-16);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();if(readSamples.length===1){ctx.fillStyle=on;ctx.beginPath();ctx.arc(8,h/2,3,0,7);ctx.fill();}}
 function recordInput(lines){const b=Protocol.bits(lines,"IN",16);if(b===null){inputs=null;throw Error("Resposta IN inválida");}inputs=b;lastIn=now();readTimes.push(lastIn);updateRate();}
-function updateRate(){const t=now();readTimes=readTimes.filter(x=>t-x<=2000);if(!connected||!$("live").checked){$("rate").textContent="— Hz";return;}const seconds=Math.min(2,Math.max(.25,(t-connectAt)/1000));const hz=readTimes.length/seconds;$("rate").textContent=hz.toFixed(1)+" Hz";$("rate").classList.toggle("ok",hz>=4);$("rate").classList.toggle("warn",hz<4);$("rateNote").textContent=hz<4&&t-connectAt>2000?"Abaixo de 4 Hz · confira latência e respostas da API":"Alvo 10 Hz · mínimo desejado 4 Hz · frequência medida em janela de 2 s";if(lastIn&&t-lastIn>750){inputs=null;refresh();}}
+function updateRate(){const t=now();readTimes=readTimes.filter(x=>t-x<=2000);if(!connected||!$("live").checked){$("rate").textContent="— Hz";return;}const seconds=Math.min(2,Math.max(.25,(t-connectAt)/1000));const hz=readTimes.length/seconds;$("rate").textContent=hz.toFixed(1)+" Hz";$("rate").classList.toggle("ok",hz>=4);$("rate").classList.toggle("warn",hz<4);$("rateNote").textContent=hz<4&&t-connectAt>2000?"Abaixo de 4 Hz":"Alvo 10 Hz · mín. 4 Hz";if(lastIn&&t-lastIn>750){inputs=null;refresh();}}
 function queue(cmd,custom={}){
   if(!connected||program)return;try{Protocol.validate(cmd);if(jobs.length>=8)throw Error("Fila ocupada");jobs.push({cmd,...custom});schedule(0);}catch(e){setStatus(e.message);}
 }
@@ -176,18 +267,21 @@ $("measure").onclick=()=>queue($("measureCommand").value.trim());
 $("reset").onclick=()=>{if(confirm("Executar RESET do firmware?"))queue("RESET");};
 $("help").onclick=()=>queue("HELP");$("ping").onclick=()=>queue("PING");
 $("send").onclick=()=>{const cmd=$("command").value.trim();if(cmd.endsWith("?")||cmd==="HELP"||cmd==="PING"||confirm("Enviar "+cmd+" ao Arduino?"))queue(cmd);};
-$("clear").onclick=()=>{$("log").textContent="";};
-$("copy").onclick=()=>{const range=document.createRange();range.selectNodeContents($("log"));const sel=getSelection();sel.removeAllRanges();sel.addRange(range);setStatus("Registro selecionado; use Copiar do Android.");};
-document.querySelectorAll("[data-pattern]").forEach(b=>b.onclick=()=>{try{let ms=numeric("delay",0,60000),kind=b.dataset.pattern,arr=Protocol.pattern(kind);$("program").value=arr.map(bits=>Protocol.out(bits)+" | OUT="+bits+"\nWAIT "+ms).join("\n")+"\n"+Protocol.out(zero)+" | OUT="+zero;if(kind==="burn")$("reps").value=100;}catch(e){setStatus(e.message);}});
-$("pingProgram").onclick=()=>{$("program").value="PING | PONG\nWAIT 250\nPING | PONG";};
+$("clear").onclick=()=>{logHistory=[];logOffset=0;renderLog();};
+$("logPrev").onclick=()=>{logOffset+=Math.max(1,Math.floor(($("log").clientHeight-14)/15));renderLog();};
+$("logNext").onclick=()=>{logOffset=Math.max(0,logOffset-Math.max(1,Math.floor(($("log").clientHeight-14)/15)));renderLog();};
+$("logLive").onclick=()=>{logOffset=0;renderLog();};
+$("copy").onclick=()=>{if(host&&typeof host.copyLog==="function"){host.copyLog(logHistory.join("\n"));setStatus("Registro copiado.");}else{const range=document.createRange();range.selectNodeContents($("log"));const sel=getSelection();sel.removeAllRanges();sel.addRange(range);setStatus("Página selecionada; use Copiar do Android.");}};
+document.querySelectorAll("[data-pattern]").forEach(b=>b.onclick=()=>{try{let ms=numeric("delay",0,60000),kind=b.dataset.pattern,arr=Protocol.pattern(kind);$("program").value=arr.map(bits=>Protocol.out(bits)+" | OUT="+bits+"\nWAIT "+ms).join("\n")+"\n"+Protocol.out(zero)+" | OUT="+zero;if(kind==="burn")$("reps").value=100;resetEditor();selectPart("auto","editor",["patterns","editor"]);}catch(e){setStatus(e.message);}});
+$("pingProgram").onclick=()=>{$("program").value="PING | PONG\nWAIT 250\nPING | PONG";resetEditor();selectPart("auto","editor",["patterns","editor"]);};
 $("saveProgram").onclick=()=>{try{Protocol.parse($("program").value);store("program",$("program").value);$("programStatus").textContent="Programa salvo.";}catch(e){$("programStatus").textContent=e.message;}};
 $("validateProgram").onclick=()=>{try{$("programStatus").textContent=Protocol.parse($("program").value).length+" etapas válidas.";}catch(e){$("programStatus").textContent=e.message;}};
 $("runProgram").onclick=()=>{try{if(!connected||program||writePending)return;let steps=Protocol.parse($("program").value),count=numeric("reps",1,1000);if(!confirm("Executar "+steps.length+" etapas × "+count+"? Use somente em bancada isolada."))return;program={steps,count,rep:1,index:0,waitUntil:now(),epoch:++programEpoch};$("programStatus").textContent="Em execução…";refresh();schedule(0);}catch(e){$("programStatus").textContent=e.message;}};
 $("stopProgram").onclick=()=>{program=null;programEpoch++;$("programStatus").textContent="Parada solicitada; a transação em curso pode terminar. Confira saídas.";refresh();schedule(0);};
 $("saveSettings").onclick=()=>{try{cfg();if(!host||typeof host.chooseUsb!=="function")numeric("baud",300,2000000);Protocol.validate($("ackCommand").value.trim());Protocol.validate($("measureCommand").value.trim());configKeys.forEach(k=>store(k,$(k).type==="checkbox"?String($(k).checked):$(k).value));setStatus("Ajustes salvos; baud/terminador são definidos na conexão USB.");}catch(e){setStatus(e.message);}};
 $("theme").onclick=()=>{document.body.classList.toggle("light");store("theme",document.body.classList.contains("light")?"light":"dark");drawChart();};
-window.addEventListener("resize",drawChart);
-refresh();if(host)host.ready();else setStatus("Prévia offline; ponte USB indisponível.");
+window.addEventListener("resize",()=>{drawChart();if(activePage==="serial")renderLog();});
+$("legacyUsb").hidden=!!(host&&typeof host.chooseUsb==="function");refresh();if(host)host.ready();else setStatus("Prévia offline; ponte USB indisponível.");
 </script>
 </body>
 </html>
