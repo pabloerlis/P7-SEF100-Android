@@ -17,3 +17,6 @@ Timeout de transporte encerra USB; respostas de erro interrompem programas. Para
 
 ## Desenvolvimento
 Java 17, Gradle 8.9, SDK 35. Testes: bash tests/run.sh; node tests/check-lab.mjs. Compilação: gradle :app:assembleDebug. O workflow Android dispara em mudanças da camada nativa ou manualmente. A assinatura debug do CI pode variar entre APKs; não é necessário reinstalar para atualizações HTML.
+
+## Correção nativa 1.0.1
+A versão 1.0.0 bloqueava a própria página HTML ao retornar HTTP 403 para todas as requisições. A versão 1.0.1 serve o documento principal em uma URL HTTPS virtual exclusiva, sem rede real, e bloqueia qualquer outra requisição. A mensagem Interface pronta só aparece após confirmação JavaScript. A origem virtual mudou: informe novamente as configurações da versão anterior. Em caso de conflito de assinatura debug, desinstale somente o Lab anterior. O Diagnostic permanece independente.

@@ -24,7 +24,11 @@ public final class LabActivity extends Activity {
     private final byte[] rx=new byte[4096];
     private UsbManager usb;private UsbSerialPort port;private UsbDeviceConnection connection;
     private WebView web;private TextView banner;private Button update,restore,reset,disconnect;
-    private LabBundle bundles;private LabBundle.Page current;
+    private LabBundle bundles;private volatile LabBundle.Page current;
+    private static final String LOCAL_URL="https://appassets.androidplatform.net/sef100/index.html";
+    private static final String CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    private LinearLayout root;
+    private int loadGeneration;
     private volatile int generation;private volatile boolean foreground,destroyed;
     private boolean connected,opening,requesting,closing,busy,updating,pageReady;
     private int deviceId=-1,baud=0;private String suffix="\n";private UsbDevice deferred;
@@ -47,25 +51,45 @@ public final class LabActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         usb=(UsbManager)getSystemService(USB_SERVICE);bundles=new LabBundle(this);
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.rgb(13,21,34));
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.rgb(13,21,34));
         root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         banner=new TextView(this);banner.setTextColor(Color.rgb(190,211,231));banner.setTextSize(12);banner.setPadding(dp(12),dp(6),dp(12),dp(4));root.addView(banner);
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);root.addView(buttons);
         update=button(buttons,"Atualizar",this::checkUpdate);restore=button(buttons,"Anterior",()->recover(false));reset=button(buttons,"Original",()->recover(true));disconnect=button(buttons,"USB OFF",()->disconnect("Desconectado; confira estado físico"));
-        web=new WebView(this);web.setBackgroundColor(Color.rgb(13,21,34));root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
-        WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);
-        web.setWebChromeClient(new WebChromeClient());
-        web.setWebViewClient(new WebViewClient(){
-            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
-            @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return true;}
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
-            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){disconnect("Interface interrompida; reabra o Lab");v.destroy();web=null;banner.setText("Interface interrompida. Reabra o Lab; use Original se necessário.");return true;}
-        });
-        web.addJavascriptInterface(new Bridge(),"NativeLab");
+        setContentView(root);
         IntentFilter own=new IntentFilter(permission()),detach=new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED);
         if(Build.VERSION.SDK_INT>=33){registerReceiver(events,own,Context.RECEIVER_NOT_EXPORTED);registerReceiver(events,detach,Context.RECEIVER_EXPORTED);}else{registerReceiver(events,own);registerReceiver(events,detach);}
         try{load(bundles.load());}catch(Exception e){banner.setText("Interface indisponível: "+e.getMessage());}
         refresh();
+    }
+    private void createWeb(){
+        web=new WebView(this);web.setBackgroundColor(Color.rgb(13,21,34));root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(false);s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+                // Servir somente o documento local autorizado. Não existe fallback para a rede.
+                LabBundle.Page page=current;
+                if(page!=null&&r.isForMainFrame()&&"GET".equals(r.getMethod())&&LOCAL_URL.equals(r.getUrl().toString())){
+                    Map<String,String> headers=new HashMap<>();
+                    headers.put("Cache-Control","no-store");
+                    headers.put("Content-Security-Policy",CSP);
+                    headers.put("X-Content-Type-Options","nosniff");
+                    return new WebResourceResponse("text/html","UTF-8",200,"OK",headers,new ByteArrayInputStream(page.bytes));
+                }
+                return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
+                if(r.isForMainFrame()&&v==web){pageReady=false;state("Falha ao carregar interface: "+e.getDescription());}
+            }
+            @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){
+                if(r.isForMainFrame()&&v==web){pageReady=false;state("Falha ao carregar interface: HTTP "+e.getStatusCode());}
+            }
+            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){pageReady=false;disconnect("Interface interrompida");root.removeView(v);v.destroy();if(web==v)web=null;banner.setText("Interface interrompida. Use Original ou Anterior.");return true;}
+        });
+        web.addJavascriptInterface(new Bridge(),"NativeLab");
     }
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private Button button(LinearLayout r,String text,Runnable action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(2),0,dp(2),0);r.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->action.run());return b;}
@@ -74,7 +98,7 @@ public final class LabActivity extends Activity {
     private JSONObject obj(Object...kv){JSONObject j=new JSONObject();try{for(int i=0;i<kv.length;i+=2)j.put((String)kv[i],kv[i+1]);}catch(JSONException e){throw new IllegalStateException(e);}return j;}
     private void state(String message){
         String ver=current==null?"—":current.version;
-        banner.setText("LAB 1.0 · Interface "+ver+" · "+message);
+        banner.setText("LAB 1.0.1 · Interface "+ver+" · "+message);
         js("state",obj("connected",connected,"opening",opening||requesting||closing,"message",message,"version",ver,"sha",current==null?"":current.sha));
     }
     private void refresh(){
@@ -82,18 +106,23 @@ public final class LabActivity extends Activity {
         update.setEnabled(safe);restore.setEnabled(safe);reset.setEnabled(safe);disconnect.setEnabled(connected||opening||requesting||deferred!=null);
     }
     private void load(LabBundle.Page page){
-        current=page;pageReady=false;
-        if(web==null){banner.setText("Interface restaurada. Feche e reabra o Lab.");return;}
-        // O documento recebe uma origem local fixa; rede, iframes e navegação são bloqueados.
-        web.loadDataWithBaseURL("https://sef100-lab.invalid/",page.html,"text/html","UTF-8",null);
-        state("USB desconectado");
+        pageReady=false;
+        // URL sintética servida pelo interceptador, com os bytes da versão armazenada.
+        // Não usar loadDataWithBaseURL: o filtro anterior interceptava a URL data: e devolvia 403.
+        if(web!=null){web.stopLoading();web.removeJavascriptInterface("NativeLab");root.removeView(web);web.destroy();web=null;}
+        current=page;
+        createWeb();
+        final int token=++loadGeneration;
+        state("Carregando interface…");
+        web.loadUrl(LOCAL_URL);
+        main.postDelayed(()->{if(!destroyed&&token==loadGeneration&&!pageReady)state("Interface não inicializou; use Original ou Anterior");},10000);
     }
     private void checkUpdate(){
         if(connected||opening||requesting||closing||busy||updating)return;
         updating=true;refresh();state("Consultando GitHub…");
         updates.execute(()->{try{LabBundle.Page candidate=bundles.fetch();
             ui(()->{updating=false;refresh();
-                if(current!=null&&current.sha.equals(candidate.sha)){state("Interface já atualizada");return;}
+                if(current!=null&&current.sha.equals(candidate.sha)){if(pageReady)state("Interface já atualizada");else load(current);return;}
                 if(!foreground){state("Atualização não aplicada; abra o Lab");return;}
                 new AlertDialog.Builder(this).setTitle("Atualizar interface para "+candidate.version+"?")
                   .setMessage("Origem: pabloerlis/P7-SEF100-Android / main\nBlob: "+candidate.sha.substring(0,12)+"\nO código da interface pode enviar comandos ao Arduino após você autorizar a conexão. A versão anterior será mantida.")
@@ -115,13 +144,13 @@ public final class LabActivity extends Activity {
           }).show();
     }
     private final class Bridge{
-        @JavascriptInterface public void ready(){ui(()->{pageReady=true;state(connected?"USB conectado":"USB desconectado");});}
+        @JavascriptInterface public void ready(){ui(()->{if(web!=null&&LOCAL_URL.equals(web.getUrl())){pageReady=true;state(connected?"USB conectado":"Interface pronta · USB desconectado");}});}
         @JavascriptInterface public void connect(int speed,String ending){ui(()->choose(speed,ending));}
         @JavascriptInterface public void disconnect(){ui(()->LabActivity.this.disconnect("Desconectado; confira estado físico"));}
         @JavascriptInterface public void request(int id,String cmd,String prefix,int timeout,int quiet){ui(()->submit(id,cmd,prefix,timeout,quiet));}
     }
     private void choose(int speed,String ending){
-        if(!foreground||connected||opening||requesting||closing||busy||updating||deferred!=null)return;
+        if(!pageReady||!foreground||connected||opening||requesting||closing||busy||updating||deferred!=null)return;
         if(speed<300||speed>2000000||!Arrays.asList("LF","CRLF","CR").contains(ending)){state("Configuração serial inválida");return;}
         List<UsbSerialDriver> drivers=UsbSerialProber.getDefaultProber().findAllDrivers(usb);
         if(drivers.isEmpty()){state("Nenhum dispositivo serial USB reconhecido");return;}
@@ -159,7 +188,7 @@ public final class LabActivity extends Activity {
     }
     private boolean valid(String s,int n,boolean empty){if(s==null||s.length()>n||(!empty&&s.isEmpty()))return false;for(int i=0;i<s.length();i++)if(s.charAt(i)<32||s.charAt(i)>126)return false;return true;}
     private void submit(int id,String cmd,String prefix,int timeout,int quiet){
-        if(!foreground||!connected||busy||closing||updating){reply(id,false,"USB ocupado ou desconectado",Collections.emptyList());return;}
+        if(!pageReady||!foreground||!connected||busy||closing||updating){reply(id,false,"USB ocupado ou desconectado",Collections.emptyList());return;}
         if(!valid(cmd,512,false)||!valid(prefix,128,true)||timeout<50||timeout>60000||quiet<0||quiet>1000
           ||cmd.trim().startsWith("{")||cmd.trim().startsWith("[")||cmd.matches("(?i).*\\bRELE\\b.*")||cmd.matches("(?i).*\\bINA\\s+ALL\\b.*")||cmd.matches("(?i)\\s*MODE\\s*:\\s*JSON.*")){
             reply(id,false,"Comando TEXTO ou parâmetros inválidos",Collections.emptyList());return;
