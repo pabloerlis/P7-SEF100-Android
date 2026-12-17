@@ -1,20 +1,19 @@
-# P7 SEF100 Android
+# SEF100 Lab — P7-SEF100-Android
 
-Cliente Android USB serial OTG para API TEXTO do Arduino Mega 2560. Não altera o firmware.
+APK laboratório separado do Diagnostic v0.3.0. O firmware do Arduino Mega não é modificado.
 
-## APK
+## Instalação
+Baixe SEF100-Lab.apk em Releases. O pacote br.com.sef100.lab é independente do APK anterior. Configure baud rate e terminador reais do Arduino na aba Ajustes. Conecte somente em bancada isolada.
 
-Acesse Actions > Build Android APK e baixe o artifact SEF100-Diagnostic-debug após uma compilação bem-sucedida. Android 7.0 ou superior.
+## Atualizar sem recompilar
+A interface autocontida é lab/index.html. Altere o HTML/CSS/JavaScript, incremente a meta sef100-lab-version e preserve a meta sef100-lab-bridge=1. Commit em main. Alterações somente nessa pasta executam os testes JS, não a compilação APK. No aparelho, desconecte USB e use Atualizar na barra nativa. A confirmação mostra a versão e SHA do blob. Anterior restaura a versão previamente ativa; Original restaura a versão incorporada ao APK. O app mantém os arquivos offline. Se a interface falhar, os botões nativos continuam disponíveis (em caso de falha do processo de renderização, reabra o app).
 
-## Utilização
+A camada nativa baixa apenas o caminho fixo do GitHub por HTTPS, verifica o tamanho, UTF-8, versão da ponte e hash Git do blob, com limite de 512 KiB. Não há assinatura criptográfica independente do editor: confie nos mantenedores do repositório, proteja a conta/branch e revise o conteúdo antes de aplicar. WebView bloqueia recursos de rede, navegação e acesso a arquivos. A ponte v1 fornece ready(), connect(baud, terminador), disconnect() e request(id, cmd, prefix, timeoutMs, quietMs), respostas por LabHost.reply e estado por LabHost.state. Só há uma transação nativa por vez e apenas em primeiro plano com USB conectado.
 
-Conecte por cabo OTG. Informe o baud rate real do firmware, selecione LF/CRLF/CR e confira PING e HELP. O painel de referência requer confirmação da sintaxe dos comandos e ordem dos bits antes de executar escritas. O terminal aceita os comandos adicionais da API TEXTO. Os 24 botões representam uma proposta local, não uma medição física.
+## Tempo real
+IN? -> IN=16 bits e OUT:24 bits -> OUT=24 bits foram confirmados pelo usuário. OUT? é hipótese de consulta; pode ser desabilitada em Ajustes. Sem sincronismo, não habilitamos as saídas até OUT= válido (via consulta ou inicialização explicitamente autorizada). Cada mudança envia o vetor inteiro, consolidando toques rápidos. A interface distingue seleção pendente e estado confirmado pela resposta, não medição física. Leitura IN? automática, alvo 100 ms, intervalo configurável 25–250 ms, frequência observada e aviso abaixo de 4 Hz. Uma leitura atrasada tem prioridade para não ser bloqueada indefinidamente por escritas. Não é garantia de tempo real rígido. Comandos ACK, modelo, RESET e INA219 ainda dependem de confirmação da API; telemetria opcional com comandos configuráveis. Sem JSON nem expansão de relés.
 
-Programas automáticos: uma linha por etapa (COMANDO | regex da resposta completa), WAIT em milissegundos ou comentário #. Repetições, timeout e geração Walking Bit. Não use na máquina em produção. Parada, timeout ou perda de USB não garante desativação das saídas; use proteção independente. O aplicativo não envia comandos automaticamente ao conectar.
+Timeout de transporte encerra USB; respostas de erro interrompem programas. Parar, perder USB, atualizar ou trocar de tela não garante desenergização física. Use proteção independente. O Lab não envia comandos ao abrir/atualizar enquanto estiver desconectado.
 
-## Compilação
-
-Java 17, Gradle 8.9, Android SDK 35, AGP 8.7.3. Execute bash tests/run.sh e gradle :app:assembleDebug. Dependência USB Serial via JitPack. Comunicação e comandos ainda precisam ser validados com hardware real.
-
-## Versão 0.3.0
-Interface de quatro abas (Manual, Automático, Serial e Ajustes), temas claro/escuro, LEDs das entradas, estados consultados separados da proposta local, telemetria e histórico de corrente. O monitoramento automático é opcional, em primeiro plano na aba Manual, após confirmação do perfil. As medições exigem unidades explícitas e respostas não reconhecidas ficam indisponíveis; nenhuma medição é calculada a partir de valores simulados. Os comandos e mapeamento de bits devem ser conferidos na bancada. A assinatura debug dos builds de CI pode variar: se a atualização falhar, desinstale a versão anterior (dados locais serão perdidos) ou mantenha um keystore privado persistente para versões futuras.
+## Desenvolvimento
+Java 17, Gradle 8.9, SDK 35. Testes: bash tests/run.sh; node tests/check-lab.mjs. Compilação: gradle :app:assembleDebug. O workflow Android dispara em mudanças da camada nativa ou manualmente. A assinatura debug do CI pode variar entre APKs; não é necessário reinstalar para atualizações HTML.

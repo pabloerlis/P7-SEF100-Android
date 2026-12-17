@@ -1,0 +1,209 @@
+package br.com.sef100.diagnostic;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.Color;
+import android.hardware.usb.*;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import com.hoho.android.usbserial.driver.*;
+import org.json.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** Casca nativa permanente: transporte serial, permissões, atualização e recuperação. */
+public final class LabActivity extends Activity {
+    private final ExecutorService serial=Executors.newSingleThreadExecutor(), updates=Executors.newSingleThreadExecutor();
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final LineFramer framer=new LineFramer();
+    private final ArrayDeque<String> lines=new ArrayDeque<>();
+    private final byte[] rx=new byte[4096];
+    private UsbManager usb;private UsbSerialPort port;private UsbDeviceConnection connection;
+    private WebView web;private TextView banner;private Button update,restore,reset,disconnect;
+    private LabBundle bundles;private LabBundle.Page current;
+    private volatile int generation;private volatile boolean foreground,destroyed;
+    private boolean connected,opening,requesting,closing,busy,updating,pageReady;
+    private int deviceId=-1,baud=0;private String suffix="\n";private UsbDevice deferred;
+    private String permission(){return getPackageName()+".USB_PERMISSION";}
+    private final BroadcastReceiver events=new BroadcastReceiver(){
+        @Override public void onReceive(Context ctx,Intent intent){
+            UsbDevice d=intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+            if(permission().equals(intent.getAction())){
+                if(!requesting)return;
+                UsbDevice actual=null;for(UsbDevice x:usb.getDeviceList().values())if(x.getDeviceId()==deviceId)actual=x;
+                if(d!=null&&d.getDeviceId()!=deviceId)return;
+                requesting=false;
+                if(actual!=null&&usb.hasPermission(actual)){if(foreground)open(actual);else deferred=actual;}
+                else{deviceId=-1;state("Permissão USB não concedida");}refresh();
+            }else if(UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction())&&d!=null&&d.getDeviceId()==deviceId){
+                disconnect("USB removido; estado físico desconhecido");
+            }
+        }
+    };
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        usb=(UsbManager)getSystemService(USB_SERVICE);bundles=new LabBundle(this);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.rgb(13,21,34));
+        root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
+        banner=new TextView(this);banner.setTextColor(Color.rgb(190,211,231));banner.setTextSize(12);banner.setPadding(dp(12),dp(6),dp(12),dp(4));root.addView(banner);
+        LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);root.addView(buttons);
+        update=button(buttons,"Atualizar",this::checkUpdate);restore=button(buttons,"Anterior",()->recover(false));reset=button(buttons,"Original",()->recover(true));disconnect=button(buttons,"USB OFF",()->disconnect("Desconectado; confira estado físico"));
+        web=new WebView(this);web.setBackgroundColor(Color.rgb(13,21,34));root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+        WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
+            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){disconnect("Interface interrompida; reabra o Lab");v.destroy();web=null;banner.setText("Interface interrompida. Reabra o Lab; use Original se necessário.");return true;}
+        });
+        web.addJavascriptInterface(new Bridge(),"NativeLab");
+        IntentFilter own=new IntentFilter(permission()),detach=new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED);
+        if(Build.VERSION.SDK_INT>=33){registerReceiver(events,own,Context.RECEIVER_NOT_EXPORTED);registerReceiver(events,detach,Context.RECEIVER_EXPORTED);}else{registerReceiver(events,own);registerReceiver(events,detach);}
+        try{load(bundles.load());}catch(Exception e){banner.setText("Interface indisponível: "+e.getMessage());}
+        refresh();
+    }
+    private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+    private Button button(LinearLayout r,String text,Runnable action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(2),0,dp(2),0);r.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->action.run());return b;}
+    private void ui(Runnable r){main.post(()->{if(!destroyed)r.run();});}
+    private void js(String method,JSONObject object){if(web!=null&&pageReady&&!destroyed)web.evaluateJavascript("window.LabHost&&window.LabHost."+method+"("+object.toString().replace("\u2028","\\u2028").replace("\u2029","\\u2029")+")",null);}
+    private JSONObject obj(Object...kv){JSONObject j=new JSONObject();try{for(int i=0;i<kv.length;i+=2)j.put((String)kv[i],kv[i+1]);}catch(JSONException e){throw new IllegalStateException(e);}return j;}
+    private void state(String message){
+        String ver=current==null?"—":current.version;
+        banner.setText("LAB 1.0 · Interface "+ver+" · "+message);
+        js("state",obj("connected",connected,"opening",opening||requesting||closing,"message",message,"version",ver,"sha",current==null?"":current.sha));
+    }
+    private void refresh(){
+        boolean safe=!connected&&!opening&&!requesting&&!closing&&!busy&&!updating&&deferred==null;
+        update.setEnabled(safe);restore.setEnabled(safe);reset.setEnabled(safe);disconnect.setEnabled(connected||opening||requesting||deferred!=null);
+    }
+    private void load(LabBundle.Page page){
+        current=page;pageReady=false;
+        if(web==null){banner.setText("Interface restaurada. Feche e reabra o Lab.");return;}
+        // O documento recebe uma origem local fixa; rede, iframes e navegação são bloqueados.
+        web.loadDataWithBaseURL("https://sef100-lab.invalid/",page.html,"text/html","UTF-8",null);
+        state("USB desconectado");
+    }
+    private void checkUpdate(){
+        if(connected||opening||requesting||closing||busy||updating)return;
+        updating=true;refresh();state("Consultando GitHub…");
+        updates.execute(()->{try{LabBundle.Page candidate=bundles.fetch();
+            ui(()->{updating=false;refresh();
+                if(current!=null&&current.sha.equals(candidate.sha)){state("Interface já atualizada");return;}
+                if(!foreground){state("Atualização não aplicada; abra o Lab");return;}
+                new AlertDialog.Builder(this).setTitle("Atualizar interface para "+candidate.version+"?")
+                  .setMessage("Origem: pabloerlis/P7-SEF100-Android / main\nBlob: "+candidate.sha.substring(0,12)+"\nO código da interface pode enviar comandos ao Arduino após você autorizar a conexão. A versão anterior será mantida.")
+                  .setNegativeButton("Cancelar",(d,w)->state("Atualização cancelada"))
+                  .setPositiveButton("Baixar e aplicar",(d,w)->install(candidate)).show();
+            });
+        }catch(Exception e){ui(()->{updating=false;refresh();state("Falha na atualização: "+e.getMessage());});}});
+    }
+    private void install(LabBundle.Page p){
+        if(connected||opening||requesting||closing||busy||updating)return;
+        updating=true;refresh();updates.execute(()->{try{bundles.install(p);ui(()->{updating=false;load(p);refresh();});}catch(Exception e){ui(()->{updating=false;state("Falha ao instalar: "+e.getMessage());refresh();});}});
+    }
+    private void recover(boolean factory){
+        if(connected||opening||requesting||closing||busy||updating)return;
+        new AlertDialog.Builder(this).setTitle(factory?"Restaurar interface do APK?":"Restaurar interface anterior?")
+          .setMessage("A comunicação USB permanece interrompida. Nenhum comando será enviado.")
+          .setNegativeButton("Cancelar",null).setPositiveButton("Restaurar",(d,w)->{
+            updating=true;refresh();updates.execute(()->{try{LabBundle.Page p=factory?bundles.factory():bundles.rollback();ui(()->{updating=false;load(p);refresh();});}catch(Exception e){ui(()->{updating=false;state("Falha na restauração: "+e.getMessage());refresh();});}});
+          }).show();
+    }
+    private final class Bridge{
+        @JavascriptInterface public void ready(){ui(()->{pageReady=true;state(connected?"USB conectado":"USB desconectado");});}
+        @JavascriptInterface public void connect(int speed,String ending){ui(()->choose(speed,ending));}
+        @JavascriptInterface public void disconnect(){ui(()->LabActivity.this.disconnect("Desconectado; confira estado físico"));}
+        @JavascriptInterface public void request(int id,String cmd,String prefix,int timeout,int quiet){ui(()->submit(id,cmd,prefix,timeout,quiet));}
+    }
+    private void choose(int speed,String ending){
+        if(!foreground||connected||opening||requesting||closing||busy||updating||deferred!=null)return;
+        if(speed<300||speed>2000000||!Arrays.asList("LF","CRLF","CR").contains(ending)){state("Configuração serial inválida");return;}
+        List<UsbSerialDriver> drivers=UsbSerialProber.getDefaultProber().findAllDrivers(usb);
+        if(drivers.isEmpty()){state("Nenhum dispositivo serial USB reconhecido");return;}
+        String[] names=new String[drivers.size()];for(int i=0;i<drivers.size();i++){UsbDevice d=drivers.get(i).getDevice();names[i]=String.format(Locale.US,"%04X:%04X · %s",d.getVendorId(),d.getProductId(),d.getDeviceName());}
+        new AlertDialog.Builder(this).setTitle("Autorizar comunicação na bancada").setItems(names,(dialog,i)->{
+            if(!foreground||connected||opening||requesting||updating)return;
+            UsbDevice d=drivers.get(i).getDevice();deviceId=d.getDeviceId();baud=speed;suffix=ending.equals("CR")?"\r":ending.equals("CRLF")?"\r\n":"\n";
+            if(usb.hasPermission(d)){open(d);return;}
+            requesting=true;refresh();state("Solicitando permissão USB");
+            try{Intent in=new Intent(permission()).setPackage(getPackageName());int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);usb.requestPermission(d,PendingIntent.getBroadcast(this,0,in,flags));}
+            catch(Exception e){requesting=false;deviceId=-1;state("Permissão: "+e.getMessage());refresh();}
+        }).show();
+    }
+    private void open(UsbDevice d){
+        opening=true;final int token=++generation;final int speed=baud;refresh();state("Abrindo USB…");
+        serial.execute(()->{try{
+            closePort();
+            UsbSerialDriver driver=UsbSerialProber.getDefaultProber().probeDevice(d);
+            if(driver==null||driver.getPorts().isEmpty())throw new IOException("Driver indisponível");
+            connection=usb.openDevice(d);if(connection==null)throw new IOException("Não foi possível abrir USB");
+            port=driver.getPorts().get(0);port.open(connection);port.setParameters(speed,8,UsbSerialPort.STOPBITS_1,UsbSerialPort.PARITY_NONE);
+            // O Mega pode reinicializar ao abrir a porta.
+            SystemClock.sleep(1400);if(token!=generation||!foreground){closePort();return;}
+            ui(()->{if(token!=generation)return;opening=false;connected=true;state("USB conectado · "+speed+" baud");refresh();});
+        }catch(Exception e){closePort();ui(()->{if(token!=generation)return;opening=false;connected=false;deviceId=-1;state("Falha USB: "+e.getMessage());refresh();});}});
+    }
+    private void closePort(){if(port!=null){try{port.close();}catch(Exception ignored){}port=null;}if(connection!=null){try{connection.close();}catch(Exception ignored){}connection=null;}framer.reset();lines.clear();}
+    private void disconnect(String reason){
+        if(closing)return;
+        ++generation;connected=false;opening=false;requesting=false;busy=false;deferred=null;deviceId=-1;closing=true;state(reason);refresh();
+        serial.execute(()->{closePort();ui(()->{closing=false;refresh();state(reason);});});
+    }
+    private void reply(int id,boolean ok,String err,List<String> received){
+        js("reply",obj("id",id,"ok",ok,"error",err==null?"":err,"lines",new JSONArray(received)));
+    }
+    private boolean valid(String s,int n,boolean empty){if(s==null||s.length()>n||(!empty&&s.isEmpty()))return false;for(int i=0;i<s.length();i++)if(s.charAt(i)<32||s.charAt(i)>126)return false;return true;}
+    private void submit(int id,String cmd,String prefix,int timeout,int quiet){
+        if(!foreground||!connected||busy||closing||updating){reply(id,false,"USB ocupado ou desconectado",Collections.emptyList());return;}
+        if(!valid(cmd,512,false)||!valid(prefix,128,true)||timeout<50||timeout>60000||quiet<0||quiet>1000
+          ||cmd.trim().startsWith("{")||cmd.trim().startsWith("[")||cmd.matches("(?i).*\\bRELE\\b.*")||cmd.matches("(?i).*\\bINA\\s+ALL\\b.*")||cmd.matches("(?i)\\s*MODE\\s*:\\s*JSON.*")){
+            reply(id,false,"Comando TEXTO ou parâmetros inválidos",Collections.emptyList());return;
+        }
+        busy=true;refresh();int token=generation;String end=suffix;
+        serial.execute(()->{
+            ArrayList<String> received=new ArrayList<>();boolean ok=false,fatal=false;String error="";
+            try{
+                ensure(token);drain(token);
+                port.write((cmd+end).getBytes(StandardCharsets.US_ASCII),1000);
+                long deadline=SystemClock.elapsedRealtime()+timeout,last=0;boolean matched=false;
+                while(SystemClock.elapsedRealtime()<deadline){
+                    ensure(token);
+                    read((int)Math.min(10,Math.max(1,deadline-SystemClock.elapsedRealtime())));
+                    while(!lines.isEmpty()){
+                        String line=lines.removeFirst();
+                        if(received.size()>=256)throw new IOException("Resposta longa demais");
+                        received.add(line);last=SystemClock.elapsedRealtime();
+                        if(line.matches("(?i)^\\s*(ERROR|ERR)(?:\\b|:).*"))throw new Rejected(line);
+                        if(prefix.isEmpty()||line.startsWith(prefix))matched=true;
+                    }
+                    if(matched&&!framer.hasPartialLine()&&(quiet==0||SystemClock.elapsedRealtime()-last>=quiet)){ok=true;break;}
+                }
+                if(!ok){error="Timeout ou resposta incompleta";fatal=true;}
+            }catch(Rejected e){error=e.getMessage();}
+             catch(Exception e){error=e.getMessage()==null?e.toString():e.getMessage();fatal=true;}
+            if(fatal)closePort();
+            final boolean result=ok,drop=fatal;final String message=error;
+            ui(()->{if(token!=generation)return;busy=false;reply(id,result,message,received);
+                if(drop){connected=false;deviceId=-1;state("Transação interrompida; reconecte. Estado físico desconhecido.");}
+                refresh();});
+        });
+    }
+    private static final class Rejected extends Exception{Rejected(String s){super(s);}}
+    private void ensure(int token)throws IOException{if(token!=generation||!foreground||port==null)throw new IOException("USB interrompido");}
+    private void read(int ms)throws IOException{int n=port.read(rx,ms);if(n>0)framer.accept(rx,n,line->{if(lines.size()>=256)throw new IllegalStateException("Fila RX excedida");lines.add(line);});}
+    private void drain(int token)throws IOException{
+        // Descartar somente RX prévio sem misturar respostas de transações.
+        // Uma leitura breve, sem a espera antiga de 250 ms.
+        long limit=SystemClock.elapsedRealtime()+100;lines.clear();
+        do{ensure(token);read(3);boolean empty=lines.isEmpty()&&!framer.hasPartialLine();lines.clear();if(empty)return;}while(SystemClock.elapsedRealtime()<limit);
+        throw new IOException("RX não ficou silenciosa; sincronização incerta");
+    }
+    @Override protected void onStart(){super.onStart();foreground=true;if(deferred!=null){UsbDevice d=deferred;deferred=null;open(d);}}
+    @Override protected void onStop(){super.onStop();foreground=false;if(connected||opening)disconnect("Lab em segundo plano; USB interrompido");}
+    @Override protected void onDestroy(){destroyed=true;foreground=false;++generation;unregisterReceiver(events);serial.execute(this::closePort);serial.shutdown();updates.shutdown();if(web!=null){web.removeJavascriptInterface("NativeLab");web.destroy();web=null;}super.onDestroy();}
+}

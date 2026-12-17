@@ -1,5 +1,14 @@
 name: Build Android APK
-on: [workflow_dispatch, push]
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - 'tests/run.sh'
+      - 'tests/Test*.java'
+      - '.github/workflows/apk.yml'
 permissions:
   contents: read
 jobs:
@@ -22,13 +31,14 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: bash tests/run.sh
+      - run: node tests/check-lab.mjs
       - run: gradle --no-daemon :app:assembleDebug
       - name: Prepare installable APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk SEF100-Diagnostic.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk SEF100-Lab.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SEF100-Diagnostic-debug
-          path: SEF100-Diagnostic.apk
+          name: SEF100-Lab-debug
+          path: SEF100-Lab.apk
           if-no-files-found: error
   publish:
     if: github.ref == 'refs/heads/main'
@@ -39,10 +49,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SEF100-Diagnostic-debug
+          name: SEF100-Lab-debug
       - name: Publish public APK prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v0.3.0-build.${{ github.run_number }}.${{ github.run_attempt }}
+          TAG: v1.0.0-lab-build.${{ github.run_number }}.${{ github.run_attempt }}
         run: |
-          gh release create "$TAG" SEF100-Diagnostic.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SEF100 Diagnostic $TAG" --prerelease --notes "APK de depuração assinado automaticamente. Comunicação USB e API TEXTO ainda não validadas em bancada."
+          gh release create "$TAG" SEF100-Lab.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SEF100 Lab $TAG" --prerelease --notes "APK laboratório com interface atualizável pelo GitHub. Validação física de latência e comandos auxiliares pendente."

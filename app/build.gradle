@@ -3,12 +3,13 @@ android {
     namespace 'br.com.sef100.diagnostic'
     compileSdk 35
     defaultConfig {
-        applicationId 'br.com.sef100.diagnostic'
+        applicationId 'br.com.sef100.lab'
         minSdk 24
         targetSdk 35
-        versionCode 3
-        versionName '0.3.0'
+        versionCode 1
+        versionName '1.0.0-lab'
     }
+    sourceSets { main { assets.srcDirs = [rootProject.file('lab')] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation 'com.github.mik3y:usb-serial-for-android:3.8.1' }

@@ -1,0 +1,19 @@
+name: Validate Lab interface
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lab/**'
+      - 'tests/check-lab.mjs'
+      - '.github/workflows/lab-check.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/check-lab.mjs
