@@ -29,3 +29,6 @@ A abertura da porta é adiada até a Activity estar retomada e com foco, com ver
 
 ## Lab 1.0.4 — diagnóstico da dupla conexão
 O estado conectado só é liberado após uma resposta IN= com 16 bits. Após a janela de boot, são feitas até quatro consultas IN? de leitura (1,5 s por resposta), mantendo uma única abertura da porta; nenhum OUT é repetido. O callback de autorização é confrontado com hasPermission e uma resposta negativa recebe uma breve janela de confirmação. Toque na faixa de status para copiar o histórico de enumeração, permissão, abertura, boot e falhas das últimas tentativas. Testes de prontidão simulada não substituem o Arduino físico. Interface 0.5.0 mantida integralmente.
+
+## Histórico de soluções e validação
+Consulte [HISTORICO_TECNICO.md](HISTORICO_TECNICO.md) para incidentes, soluções e evidências em bancada. Em 17/12/2026, o usuário confirmou a resolução da dupla tentativa USB no Lab 1.0.4. A causa exata isolada não foi comprovada; preservar a rotina de prontidão serial validada e o diagnóstico nativo.
