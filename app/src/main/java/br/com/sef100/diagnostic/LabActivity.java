@@ -34,6 +34,10 @@ public final class LabActivity extends Activity {
     private boolean connected,opening,requesting,closing,busy,updating,pageReady,selecting,resumed;
     private long permissionDeadline;
     private int permissionGeneration;
+    private final ArrayDeque<String> usbTrace=new ArrayDeque<>();
+    private long attemptStarted;
+    private boolean permissionDenied;
+    private long permissionDeniedAt;
     private final Runnable permissionPoll=this::checkPermission;
     private final Runnable deferredOpen=this::openWhenReady;
     private SharedPreferences usbPrefs;
@@ -45,11 +49,15 @@ public final class LabActivity extends Activity {
             UsbDevice d=intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
             if(permission().equals(intent.getAction())){
                 if(!requesting)return;
+                if(intent.getIntExtra("lab_permission_generation",permissionGeneration)!=permissionGeneration)return;
+                trace("Callback de permissão · has extra="+intent.hasExtra(UsbManager.EXTRA_PERMISSION_GRANTED)+" · concedida="+intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED,false));
                 UsbDevice actual=null;for(UsbDevice x:usb.getDeviceList().values())if(x.getDeviceId()==deviceId)actual=x;
                 if(d!=null&&d.getDeviceId()!=deviceId)return;
                 if(actual!=null&&usb.hasPermission(actual)){permissionGranted(actual);}
                 else if(intent.hasExtra(UsbManager.EXTRA_PERMISSION_GRANTED)&&!intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED,false)){
-                    finishPermissionFailure("Permissão USB não concedida");
+                    // Alguns aparelhos entregam o callback antes de hasPermission atualizar.
+                    // Confirmar pelo UsbManager durante uma janela curta, sem novo pedido.
+                    permissionDenied=true;permissionDeniedAt=SystemClock.elapsedRealtime();checkPermission();
                 }else{checkPermission();}
             }else if(UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction())&&d!=null&&d.getDeviceId()==deviceId){
                 disconnect("USB removido; estado físico desconhecido");
@@ -63,7 +71,7 @@ public final class LabActivity extends Activity {
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.rgb(13,21,34));
         root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         banner=new TextView(this);banner.setTextColor(Color.rgb(190,211,231));banner.setTextSize(11);banner.setSingleLine(true);banner.setEllipsize(android.text.TextUtils.TruncateAt.END);banner.setPadding(dp(10),dp(3),dp(10),0);root.addView(banner);
-        banner.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Estado do Lab").setMessage(banner.getText()).setPositiveButton("OK",null).show());
+        banner.setOnClickListener(v->showUsbTrace());
         LinearLayout usbButtons=new LinearLayout(this);usbButtons.setOrientation(LinearLayout.HORIZONTAL);root.addView(usbButtons);
         connect=button(usbButtons,"Conectar USB",()->chooseNative(0,""));
         disconnect=button(usbButtons,"Desconectar",()->disconnect("Desconectado; confira estado físico"));
@@ -110,12 +118,29 @@ public final class LabActivity extends Activity {
     private JSONObject obj(Object...kv){JSONObject j=new JSONObject();try{for(int i=0;i<kv.length;i+=2)j.put((String)kv[i],kv[i+1]);}catch(JSONException e){throw new IllegalStateException(e);}return j;}
     private void state(String message){
         String ver=current==null?"—":current.version;
-        banner.setText("LAB 1.0.3 · UI "+ver+" · "+message);
-        js("state",obj("connected",connected,"opening",opening||requesting||closing||selecting||deferred!=null,"message",message,"version",ver,"sha",current==null?"":current.sha,"nativeUsb",true,"nativeVersion","1.0.3","baud",baud,"ending",terminator));
+        banner.setText("LAB 1.0.4 · UI "+ver+" · "+message);
+        js("state",obj("connected",connected,"opening",opening||requesting||closing||selecting||deferred!=null,"message",message,"version",ver,"sha",current==null?"":current.sha,"nativeUsb",true,"nativeVersion","1.0.4","baud",baud,"ending",terminator));
     }
     private void refresh(){
         boolean safe=!connected&&!opening&&!requesting&&!closing&&!busy&&!updating&&!selecting&&deferred==null;
         menu.setEnabled(safe);connect.setEnabled(safe);disconnect.setEnabled(connected||opening||requesting||deferred!=null);
+    }
+    // O histórico permanece disponível inclusive após uma segunda tentativa.
+    private synchronized void trace(String message){
+        long elapsed=attemptStarted==0?0:SystemClock.elapsedRealtime()-attemptStarted;
+        usbTrace.addLast("+"+elapsed+" ms | "+message);
+        while(usbTrace.size()>120)usbTrace.removeFirst();
+        android.util.Log.i("SEF100_USB",message);
+    }
+    private synchronized String traceText(){return String.join("\n",usbTrace);}
+    private void showUsbTrace(){
+        String history=traceText();
+        String report=banner.getText()+"\n\n"+(history.isEmpty()?"Nenhuma tentativa registrada nesta sessão.":history);
+        new AlertDialog.Builder(this).setTitle("Diagnóstico USB").setMessage(report)
+          .setNeutralButton("Copiar",(d,w)->{
+              android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+              clipboard.setPrimaryClip(ClipData.newPlainText("SEF100 USB",report));
+          }).setPositiveButton("OK",null).show();
     }
     private void showLabMenu(){
         if(!menu.isEnabled())return;
@@ -123,7 +148,8 @@ public final class LabActivity extends Activity {
         popup.getMenu().add(0,1,0,"Atualizar interface");
         popup.getMenu().add(0,2,1,"Restaurar anterior");
         popup.getMenu().add(0,3,2,"Restaurar original");
-        popup.setOnMenuItemClickListener(item->{switch(item.getItemId()){case 1:checkUpdate();return true;case 2:recover(false);return true;case 3:recover(true);return true;default:return false;}});
+        popup.getMenu().add(0,4,3,"Diagnóstico USB");
+        popup.setOnMenuItemClickListener(item->{switch(item.getItemId()){case 1:checkUpdate();return true;case 2:recover(false);return true;case 3:recover(true);return true;case 4:showUsbTrace();return true;default:return false;}});
         popup.show();
     }
     private void load(LabBundle.Page page){
@@ -173,7 +199,7 @@ public final class LabActivity extends Activity {
         @JavascriptInterface public void request(int id,String cmd,String prefix,int timeout,int quiet){ui(()->submit(id,cmd,prefix,timeout,quiet));}
     }
     private void notifyUsb(String message){
-        state(message);
+        trace(message);state(message);
         Toast.makeText(this,message,Toast.LENGTH_LONG).show();
     }
     private void endSelection(String message){
@@ -186,7 +212,9 @@ public final class LabActivity extends Activity {
             notifyUsb("USB indisponível agora: conclua a operação atual ou desconecte");return;
         }
         try{
+            attemptStarted=SystemClock.elapsedRealtime();trace("--- Nova tentativa: enumerando dispositivos ---");
             List<UsbSerialDriver> drivers=UsbSerialProber.getDefaultProber().findAllDrivers(usb);
+            trace("Drivers seriais: "+drivers.size()+"; dispositivos USB: "+usb.getDeviceList().size());
             if(drivers.isEmpty()){
                 int count=usb.getDeviceList().size();
                 String message=count==0?"Nenhum dispositivo USB detectado":"USB detectado, mas sem driver serial reconhecido";
@@ -248,9 +276,10 @@ public final class LabActivity extends Activity {
             for(UsbDevice d:usb.getDeviceList().values())if(d.getDeviceId()==selected.getDeviceId())actual=d;
             if(actual==null){refresh();notifyUsb("Dispositivo USB removido antes de conectar");return;}
             deviceId=actual.getDeviceId();
-            if(usb.hasPermission(actual)){permissionGranted(actual);return;}
-            requesting=true;permissionDeadline=SystemClock.elapsedRealtime()+60000;permissionGeneration++;refresh();state("Solicitando permissão USB");
-            Intent intent=new Intent(permission()).setPackage(getPackageName());
+            trace(String.format(Locale.US,"Selecionado %04X:%04X · baud %d · %s",actual.getVendorId(),actual.getProductId(),baud,terminator));
+            if(usb.hasPermission(actual)){trace("Permissão já concedida");permissionGranted(actual);return;}
+            requesting=true;permissionDenied=false;permissionDeniedAt=0;permissionDeadline=SystemClock.elapsedRealtime()+60000;permissionGeneration++;trace("Solicitando permissão ao Android");refresh();state("Solicitando permissão USB");
+            Intent intent=new Intent(permission()).setPackage(getPackageName()).putExtra("lab_permission_generation",permissionGeneration);
             int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
             usb.requestPermission(actual,PendingIntent.getBroadcast(this,permissionGeneration,intent,flags));
             main.removeCallbacks(permissionPoll);main.postDelayed(permissionPoll,150);
@@ -268,6 +297,7 @@ public final class LabActivity extends Activity {
         UsbDevice d=findSelected();
         if(d==null){finishPermissionFailure("Dispositivo USB removido durante a permissão");return;}
         if(usb.hasPermission(d)){permissionGranted(d);return;}
+        if(permissionDenied&&foreground&&resumed&&hasWindowFocus()&&SystemClock.elapsedRealtime()-permissionDeniedAt>=1000){finishPermissionFailure("Permissão USB não concedida");return;}
         if(SystemClock.elapsedRealtime()>=permissionDeadline){finishPermissionFailure("Tempo limite da autorização USB");return;}
         main.postDelayed(permissionPoll,150);
     }
@@ -276,7 +306,7 @@ public final class LabActivity extends Activity {
         requesting=false;deferred=null;deviceId=-1;refresh();notifyUsb(message);
     }
     private void permissionGranted(UsbDevice d){
-        main.removeCallbacks(permissionPoll);requesting=false;deferred=d;refresh();
+        main.removeCallbacks(permissionPoll);requesting=false;permissionDenied=false;deferred=d;refresh();trace("Permissão confirmada por UsbManager");
         state("Permissão concedida · aguardando retorno ao Lab");
         scheduleDeferredOpen();
     }
@@ -289,24 +319,51 @@ public final class LabActivity extends Activity {
         if(deferred==null||!foreground||!resumed||!hasWindowFocus()||destroyed)return;
         UsbDevice d=findSelected();
         if(d==null||!usb.hasPermission(d)){finishPermissionFailure("Dispositivo ou autorização USB indisponível");return;}
-        deferred=null;open(d);
+        deferred=null;trace("Activity retomada; iniciando abertura");open(d);
     }
     private void open(UsbDevice d){
-        opening=true;final int token=++generation;final int speed=baud;refresh();state("Abrindo USB…");
+        opening=true;final int token=++generation;final int speed=baud;final String end=suffix;refresh();state("Abrindo USB…");trace("Abrindo porta USB");
         serial.execute(()->{try{
             closePort();
             UsbSerialDriver driver=UsbSerialProber.getDefaultProber().probeDevice(d);
             if(driver==null||driver.getPorts().isEmpty())throw new IOException("Driver indisponível");
             connection=usb.openDevice(d);if(connection==null)throw new IOException("Não foi possível abrir USB");
             port=driver.getPorts().get(0);port.open(connection);port.setParameters(speed,8,UsbSerialPort.STOPBITS_1,UsbSerialPort.PARITY_NONE);
-            // O Mega pode reinicializar ao abrir a porta.
-            SystemClock.sleep(2200);if(token!=generation||!foreground){closePort();return;}
-            ui(()->{if(token!=generation)return;opening=false;connected=true;state("USB conectado · "+speed+" baud");refresh();});
+            trace("Porta aberta; parâmetros 8N1 configurados");
+            ui(()->{if(token==generation)state("USB aberta · aguardando resposta do Arduino");});
+            // O tempo de boot é apenas uma janela inicial. A prontidão é confirmada pelo IN? real.
+            // Nunca repetir OUT ou outro comando de escrita durante a inicialização.
+            long bootEnd=SystemClock.elapsedRealtime()+2200;
+            while(SystemClock.elapsedRealtime()<bootEnd){ensure(token);readStartup(30);}
+            framer.reset();lines.clear();
+            final String readyLine=UsbStartup.awaitReady(new UsbStartup.Link(){
+                @Override public long now(){return SystemClock.elapsedRealtime();}
+                @Override public void sendQuery()throws IOException{ensure(token);port.write(("IN?"+end).getBytes(StandardCharsets.US_ASCII),1000);}
+                @Override public List<String> receive(int ms)throws IOException{ensure(token);return readStartup(ms);}
+                @Override public void note(String message){trace(message);}
+            },4,1500);
+            // Descartar respostas tardias da sondagem, antes de liberar a fila normal.
+            long quietUntil=SystemClock.elapsedRealtime()+100,limit=SystemClock.elapsedRealtime()+600;
+            while(SystemClock.elapsedRealtime()<quietUntil){
+                ensure(token);if(!readStartup(20).isEmpty()||framer.hasPartialLine())quietUntil=SystemClock.elapsedRealtime()+100;
+                if(SystemClock.elapsedRealtime()>=limit)throw new IOException("RX não estabilizou após a inicialização");
+            }
+            ensure(token);trace("Firmware pronto: "+readyLine);
+            ui(()->{if(token!=generation)return;opening=false;connected=true;state("USB conectado · "+speed+" baud · IN? confirmado");refresh();});
         }catch(Exception e){closePort();ui(()->{if(token!=generation)return;opening=false;connected=false;deviceId=-1;notifyUsb("Falha USB: "+e.getMessage());refresh();});}});
+    }
+    private List<String> readStartup(int ms)throws IOException{
+        // Durante o boot podem chegar banners ou mensagens antigas. Registrar linhas completas
+        // sem deixá-las entrar na fila de uma transação de operação.
+        try{read(ms);}catch(IllegalStateException e){framer.reset();lines.clear();trace("RX inicial descartada: "+e.getMessage());return Collections.emptyList();}
+        ArrayList<String> result=new ArrayList<>(lines);lines.clear();
+        for(String line:result)trace("RX inicial: "+(line.length()>160?line.substring(0,160)+"…":line));
+        return result;
     }
     private void closePort(){if(port!=null){try{port.close();}catch(Exception ignored){}port=null;}if(connection!=null){try{connection.close();}catch(Exception ignored){}connection=null;}framer.reset();lines.clear();}
     private void disconnect(String reason){
         if(closing)return;
+        trace("Fechando USB: "+reason);
         ++generation;main.removeCallbacks(permissionPoll);main.removeCallbacks(deferredOpen);connected=false;opening=false;requesting=false;busy=false;deferred=null;deviceId=-1;closing=true;state(reason);refresh();
         serial.execute(()->{closePort();ui(()->{closing=false;refresh();state(reason);});});
     }
@@ -342,7 +399,7 @@ public final class LabActivity extends Activity {
                 if(!ok){error="Timeout ou resposta incompleta";fatal=true;}
             }catch(Rejected e){error=e.getMessage();}
              catch(Exception e){error=e.getMessage()==null?e.toString():e.getMessage();fatal=true;}
-            if(fatal)closePort();
+            if(fatal){trace("Falha de transação "+cmd+": "+error);closePort();}
             final boolean result=ok,drop=fatal;final String message=error;
             ui(()->{if(token!=generation)return;busy=false;reply(id,result,message,received);
                 if(drop){connected=false;deviceId=-1;state("Falha após conexão USB: "+message+"; reconecte. Estado físico desconhecido.");}
@@ -363,6 +420,6 @@ public final class LabActivity extends Activity {
     @Override protected void onResume(){super.onResume();resumed=true;if(requesting)checkPermission();scheduleDeferredOpen();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus){if(requesting)checkPermission();scheduleDeferredOpen();}else main.removeCallbacks(deferredOpen);}
     @Override protected void onPause(){resumed=false;main.removeCallbacks(deferredOpen);super.onPause();}
-    @Override protected void onStop(){super.onStop();foreground=false;if(connected||opening)disconnect("Lab em segundo plano; USB interrompido");}
+    @Override protected void onStop(){super.onStop();foreground=false;if(connected||opening)disconnect("Lab em segundo plano; USB interrompido");else if(requesting||deferred!=null)trace("Activity em segundo plano durante autorização");}
     @Override protected void onDestroy(){destroyed=true;foreground=false;++generation;main.removeCallbacks(permissionPoll);main.removeCallbacks(deferredOpen);unregisterReceiver(events);serial.execute(this::closePort);serial.shutdown();updates.shutdown();if(web!=null){web.removeJavascriptInterface("NativeLab");web.destroy();web=null;}super.onDestroy();}
 }

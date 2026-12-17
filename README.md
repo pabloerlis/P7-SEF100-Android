@@ -26,3 +26,6 @@ A barra nativa agora oferece Conectar USB e Desconectar USB. A enumeração ocor
 
 ## Lab 1.0.3 / interface 0.5.0
 A abertura da porta é adiada até a Activity estar retomada e com foco, com verificação de hasPermission e fallback por consulta durante a autorização. Nenhuma escrita é repetida automaticamente. A espera inicial do Mega passa a 2,2 s. A hipótese de corrida de permissões deve ser confirmada em hardware. Menu Lab reúne atualizações e restaurações. Interface sem rolagem de página, com I/O, Placa, INA, Testes, Serial e Ajustes. Em altura reduzida, I/O se divide em duas subpáginas. Terminal e editor usam páginas; o campo de edição de texto pode ter rolagem interna quando seu conteúdo exceder o espaço. A API permanece inalterada.
+
+## Lab 1.0.4 — diagnóstico da dupla conexão
+O estado conectado só é liberado após uma resposta IN= com 16 bits. Após a janela de boot, são feitas até quatro consultas IN? de leitura (1,5 s por resposta), mantendo uma única abertura da porta; nenhum OUT é repetido. O callback de autorização é confrontado com hasPermission e uma resposta negativa recebe uma breve janela de confirmação. Toque na faixa de status para copiar o histórico de enumeração, permissão, abertura, boot e falhas das últimas tentativas. Testes de prontidão simulada não substituem o Arduino físico. Interface 0.5.0 mantida integralmente.

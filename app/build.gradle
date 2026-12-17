@@ -6,8 +6,8 @@ android {
         applicationId 'br.com.sef100.lab'
         minSdk 24
         targetSdk 35
-        versionCode 4
-        versionName '1.0.3-lab'
+        versionCode 5
+        versionName '1.0.4-lab'
     }
     sourceSets { main { assets.srcDirs = [rootProject.file('lab')] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

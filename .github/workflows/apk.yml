@@ -53,6 +53,6 @@ jobs:
       - name: Publish public APK prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v1.0.3-lab-build.${{ github.run_number }}.${{ github.run_attempt }}
+          TAG: v1.0.4-lab-build.${{ github.run_number }}.${{ github.run_attempt }}
         run: |
-          gh release create "$TAG" SEF100-Lab.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SEF100 Lab $TAG" --prerelease --notes "Conexão USB após retorno da autorização, interface compacta paginada, sem rolagem de tela."
+          gh release create "$TAG" SEF100-Lab.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SEF100 Lab $TAG" --prerelease --notes "Verificação de prontidão via IN? na mesma porta e histórico de diagnóstico USB. Interface preservada."
