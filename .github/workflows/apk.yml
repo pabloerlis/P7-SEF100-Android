@@ -53,6 +53,6 @@ jobs:
       - name: Publish public APK prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v1.0.1-lab-build.${{ github.run_number }}.${{ github.run_attempt }}
+          TAG: v1.0.2-lab-build.${{ github.run_number }}.${{ github.run_attempt }}
         run: |
-          gh release create "$TAG" SEF100-Lab.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SEF100 Lab $TAG" --prerelease --notes "Correção do carregamento local WebView (HTTP 403). Interface atualizável; firmware inalterado."
+          gh release create "$TAG" SEF100-Lab.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SEF100 Lab $TAG" --prerelease --notes "Seleção USB nativa, configuração persistente e diagnóstico de dispositivos. Interface atualizável; firmware inalterado."
