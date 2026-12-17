@@ -27,12 +27,17 @@ try{
   assert.equal(await page.locator('#inputs svg.lens').count(),16);
   assert.equal(await page.locator('#outputs button svg.lens').count(),24);
   assert.equal(await page.locator('#inputs button').count(),0);
+  assert.equal(await page.locator('#manual svg filter feGaussianBlur[stdDeviation="4"]').count(),40);
+  assert.equal(await page.locator('#manual svg .led-glow[filter]').count(),40);
+  assert.equal(await page.locator('#manual svg [filter]:not(.led-glow)').count(),0);
+  assert.equal(await page.locator('#inputs svg radialGradient[id$="-body"] stop[stop-color="#0b3619"]').count(),16);
+  assert.equal(await page.locator('#outputs svg radialGradient[id$="-body"] stop[stop-color="#410b10"]').count(),24);
   assert.equal(await page.locator('#manual svg clipPath path[d="M55 162 L55 85 A45 45 0 0 1 145 85 L145 162 Z"]').count(),40);
   assert.equal(await page.locator('#manual svg g[clip-path] .led-reflections').count(),40);
   assert.equal(await page.locator('#manual svg .led-reflections path[d="M132 72 Q138 82 138 99 L138 145"]').count(),40);
   assert.equal(await page.locator('#manual svg rect[y="175"][height="59"]').count(),40);
   assert.equal(await page.locator('#manual svg rect[y="175"][height="45"]').count(),40);
-  assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('#manual svg defs [id]')].map(x=>x.id)).size),320);
+  assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('#manual svg defs [id]')].map(x=>x.id)).size),360);
   if(height>=351){
     const boxes=await page.evaluate(()=>({input:document.querySelector('.in-card').getBoundingClientRect().bottom,output:document.querySelector('.out-card').getBoundingClientRect().top}));
     assert.ok(boxes.input<=boxes.output,JSON.stringify({width,height,boxes}));
@@ -62,8 +67,8 @@ try{
    }};
  });
  await page.goto('file://'+process.cwd()+'/lab/index.html');
- const connect=()=>page.evaluate(()=>LabHost.state({connected:true,opening:false,nativeUsb:true,nativeVersion:'1.0.4',baud:115200,ending:'LF',version:'0.5.3',message:'USB conectado',sha:'abc'}));
- const disconnect=()=>page.evaluate(()=>LabHost.state({connected:false,opening:false,message:'USB desconectado',version:'0.5.3',sha:'abc'}));
+ const connect=()=>page.evaluate(()=>LabHost.state({connected:true,opening:false,nativeUsb:true,nativeVersion:'1.0.4',baud:115200,ending:'LF',version:'0.5.4',message:'USB conectado',sha:'abc'}));
+ const disconnect=()=>page.evaluate(()=>LabHost.state({connected:false,opening:false,message:'USB desconectado',version:'0.5.4',sha:'abc'}));
  await connect();
  await page.waitForFunction(()=>document.querySelectorAll('#outputs button.on').length===2&&document.querySelectorAll('#inputs .active').length===2);
  assert.deepEqual(await page.evaluate(()=>commands.slice(0,2)),['IN?','OUT?']);

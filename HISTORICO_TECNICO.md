@@ -27,6 +27,8 @@ Registro cumulativo de problemas, evidências, decisões, correções e validaç
 
 | S09 | Lab 1.0.4 / UI 0.5.3 | Operador rejeitou a vista circular superior e forneceu SVG frontal de LED THT | Adotar a geometria da referência: cúpula cilíndrica com domo, flange, terminais metálicos assimétricos, eletrodos e reflexos. Corrigir arco direito que podia ultrapassar o corpo e recortar todos os reflexos com clipPath; encurtar terminais para o painel; organizar 2×8 entradas acima de 3×8 saídas. Estados especiais junto à numeração. | Implementado; validação automatizada e visual em bancada pendentes. USB, sincronização e firmware preservados. |
 
+| S10 | Lab 1.0.4 / UI 0.5.4 | Melhorar distinção visual entre LED apagado e aceso | Resina OFF significativamente mais escura, reflexos reduzidos, núcleo ON mais intenso, halo colorido com Gaussian blur leve restrito à emissão externa. Geometria frontal, estados da API e interação preservados. | Implementado; testes automatizados e avaliação visual em aparelho pendentes. |
+
 ## Regras para preservar as soluções
 
 - Não substituir a seleção USB nativa por dependência exclusiva da WebView.

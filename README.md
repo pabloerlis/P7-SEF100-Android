@@ -41,3 +41,6 @@ Entradas verdes acima das saídas vermelhas, logo após o menu I/O. Cada LED tem
 
 ## Interface 0.5.3 — LED frontal conforme referência SVG do operador
 A vista superior foi substituída pelo componente THT frontal, com cúpula, flange e terminais assimétricos encurtados para o painel. O arco de reflexão direito foi substituído por Bézier interno; todos os reflexos e a emissão central são recortados pela cúpula. LEDs verdes (2×8) acima dos vermelhos clicáveis (3×8), salvo adaptação por altura reduzida. Sincronização, transporte nativo e firmware inalterados.
+
+## Interface 0.5.4 — contraste ON/OFF
+Resina escura em OFF, núcleo brilhante em ON e desfoque gaussiano suave somente no halo. Mantidos geometria SVG, numeração, layout, comportamento dos botões e sincronização.
