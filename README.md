@@ -38,3 +38,6 @@ Lentes circulares vermelhas (OUT confirmado) e verdes (IN válido); estados desc
 
 ## Interface 0.5.2 — LEDs físicos em SVG
 Entradas verdes acima das saídas vermelhas, logo após o menu I/O. Cada LED tem SVG autocontido com corpo colorido, flange, eletrodos, reflexos e brilho somente após confirmação. A numeração fica sob a lente; as 24 saídas mantêm toda a célula clicável. Estados desconhecidos e pendentes recebem anéis distintos. Em altura muito reduzida (até 350 px de WebView) os bancos usam subpáginas, começando pelas entradas. A rotina USB, API e sincronização da UI 0.5.1 permanecem inalteradas.
+
+## Interface 0.5.3 — LED frontal conforme referência SVG do operador
+A vista superior foi substituída pelo componente THT frontal, com cúpula, flange e terminais assimétricos encurtados para o painel. O arco de reflexão direito foi substituído por Bézier interno; todos os reflexos e a emissão central são recortados pela cúpula. LEDs verdes (2×8) acima dos vermelhos clicáveis (3×8), salvo adaptação por altura reduzida. Sincronização, transporte nativo e firmware inalterados.

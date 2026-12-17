@@ -25,6 +25,8 @@ Registro cumulativo de problemas, evidências, decisões, correções e validaç
 
 | S08 | Lab 1.0.4 / UI 0.5.2 | Aparência próxima dos LEDs físicos da placa e posição dos bancos | SVGs autocontidos com resina colorida também em OFF, flange, eletrodos, reflexos e halo somente em ON confirmado. Entradas verdes em cima, saídas vermelhas clicáveis embaixo; paginação apenas em altura extremamente reduzida. Manter sincronização e transporte da versão anterior. | Implementado; testes automatizados e validação visual/física a confirmar. |
 
+| S09 | Lab 1.0.4 / UI 0.5.3 | Operador rejeitou a vista circular superior e forneceu SVG frontal de LED THT | Adotar a geometria da referência: cúpula cilíndrica com domo, flange, terminais metálicos assimétricos, eletrodos e reflexos. Corrigir arco direito que podia ultrapassar o corpo e recortar todos os reflexos com clipPath; encurtar terminais para o painel; organizar 2×8 entradas acima de 3×8 saídas. Estados especiais junto à numeração. | Implementado; validação automatizada e visual em bancada pendentes. USB, sincronização e firmware preservados. |
+
 ## Regras para preservar as soluções
 
 - Não substituir a seleção USB nativa por dependência exclusiva da WebView.
