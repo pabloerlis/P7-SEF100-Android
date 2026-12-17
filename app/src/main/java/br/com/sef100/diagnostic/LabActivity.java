@@ -168,6 +168,7 @@ public final class LabActivity extends Activity {
         @JavascriptInterface public void ready(){ui(()->{if(web!=null&&LOCAL_URL.equals(web.getUrl())){pageReady=true;state(connected?"USB conectado":"Interface pronta · USB desconectado");}});}
         @JavascriptInterface public void connect(int speed,String ending){ui(()->chooseNative(speed,ending));}
         @JavascriptInterface public void chooseUsb(){ui(()->chooseNative(0,""));}
+        @JavascriptInterface public void copyLog(String text){ui(()->{if(!foreground||text==null||text.length()>150000)return;android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(ClipData.newPlainText("SEF100 Serial",text));});}
         @JavascriptInterface public void disconnect(){ui(()->LabActivity.this.disconnect("Desconectado; confira estado físico"));}
         @JavascriptInterface public void request(int id,String cmd,String prefix,int timeout,int quiet){ui(()->submit(id,cmd,prefix,timeout,quiet));}
     }

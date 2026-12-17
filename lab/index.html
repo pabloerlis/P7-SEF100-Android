@@ -135,7 +135,7 @@ function renderLog(){
   $("logPage").textContent=logOffset?"Histórico · "+(start+1)+"–"+end:"Ao vivo";
   $("logPrev").disabled=start===0;$("logNext").disabled=logOffset===0;
 }
-function log(s){logHistory.push(s);while(logHistory.length>600)logHistory.shift();if(activePage==="serial")renderLog();}
+function log(s){logHistory.push(s.slice(0,8192));while(logHistory.length>600||logHistory.reduce((n,x)=>n+x.length,0)>120000)logHistory.shift();if(activePage==="serial")renderLog();}
 function numeric(id,lo,hi){const raw=$(id).value,n=Number(raw);if(!raw.trim()||!Number.isInteger(n)||n<lo||n>hi)throw Error(id+": informe "+lo+"–"+hi);return n;}
 function cfg(){return {timeout:numeric("timeout",50,60000),interval:numeric("interval",25,250)};}
 function store(k,v){try{localStorage.setItem(k,v);}catch(e){}}
@@ -149,7 +149,7 @@ function syncEditor(){editorPages[editorIndex]=$("programView").value;$("program
 $("programView").oninput=syncEditor;
 $("editorPrev").onclick=()=>{syncEditor();if(editorIndex>0)editorIndex--;renderEditor();};
 $("editorNext").onclick=()=>{syncEditor();if(editorIndex<editorPages.length-1)editorIndex++;renderEditor();};
-$("editorAdd").onclick=()=>{syncEditor();editorPages.splice(editorIndex+1,0,"");editorIndex++;renderEditor();};
+$("editorAdd").onclick=()=>{syncEditor();editorPages.splice(editorIndex+1,0,"");editorIndex++;$("program").value=editorPages.join("\n");renderEditor();};
 resetEditor();
 if(get("theme","dark")==="light")document.body.classList.add("light");
 function switchPage(name){activePage=name;for(const n of ["manual","board","meter","auto","serial","settings"])$(n).hidden=n!==name;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===name));if(name==="meter")drawChart();if(name==="serial")renderLog();if(name==="auto")renderEditor();}
