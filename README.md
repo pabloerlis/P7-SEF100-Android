@@ -32,3 +32,6 @@ O estado conectado só é liberado após uma resposta IN= com 16 bits. Após a j
 
 ## Histórico de soluções e validação
 Consulte [HISTORICO_TECNICO.md](HISTORICO_TECNICO.md) para incidentes, soluções e evidências em bancada. Em 17/12/2026, o usuário confirmou a resolução da dupla tentativa USB no Lab 1.0.4. A causa exata isolada não foi comprovada; preservar a rotina de prontidão serial validada e o diagnóstico nativo.
+
+## Interface 0.5.1 — indicadores e sincronização
+Lentes circulares vermelhas (OUT confirmado) e verdes (IN válido); estados desconhecidos apagados/tracejados, escrita pendente em âmbar. A cada conexão consultar IN? primeiro e OUT? em seguida, com polling de entradas ativo. OUT? ativo por padrão após migração única; nenhuma escrita automática. Se OUT? não for suportado, desative e salve em Ajustes > Serial. Se não houver resposta alguma, o transporte nativo 1.0.4 encerra por timeout; o HTML não altera essa política. Sem sincronismo válido, saídas bloqueadas até confirmação ou inicialização autorizada. APK e firmware inalterados.

@@ -21,6 +21,8 @@ Registro cumulativo de problemas, evidências, decisões, correções e validaç
 | S05 | Lab 1.0.3 / UI 0.5.0 | Dupla tentativa USB e interface extensa | Aguardar Activity retomada e foco após permissão; verificar hasPermission; janela de inicialização de 2,2 s. Interface paginada e compacta, menu Lab, terminal e editor paginados. | Dupla tentativa persistiu segundo usuário. Layout implementado, sem confirmação explícita de todas as dimensões físicas. |
 | S06 | Lab 1.0.4 / UI 0.5.0 | Dupla tentativa persistente | Não declarar conexão funcional apenas após espera fixa. Validar IN= de 16 bits antes de liberar operação; até quatro consultas IN? de leitura com 1,5 s por tentativa, sem reabrir porta. Confirmar permissão por UsbManager; registrar diagnóstico com tempos e etapas. | **Resolvido em bancada em 17/12/2026**, conforme usuário. Testes simulados de inicialização e compilação aprovados. Causa exata isolada permanece desconhecida. |
 
+| S07 | Lab 1.0.4 / UI 0.5.1 | Indicadores I/O e sincronização automática inicial | Lentes redondas vermelhas nas saídas confirmadas e verdes nas entradas válidas; estado desconhecido apagado/tracejado e alteração pendente em âmbar. Consultar IN? seguido de OUT? em nova conexão, sem escrita automática. Migração única ativa OUT? por padrão; ajuste permite desativar. | Implementado; validação automatizada e bancada a confirmar. Se OUT? ficar completamente sem resposta, o transporte 1.0.4 pode desconectar por timeout; desativar consulta em Ajustes se necessário. |
+
 ## Regras para preservar as soluções
 
 - Não substituir a seleção USB nativa por dependência exclusiva da WebView.

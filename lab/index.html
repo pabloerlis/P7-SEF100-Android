@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="sef100-lab-bridge" content="1">
-<meta name="sef100-lab-version" content="0.5.0">
+<meta name="sef100-lab-version" content="0.5.1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SEF100 Lab</title>
 <style>
@@ -71,6 +71,45 @@ textarea{flex:1;min-height:35px;resize:none;white-space:pre-wrap;overflow-wrap:a
   #auto .pattern-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
   #auto .pattern-grid .row{display:contents}
 }
+
+/* Lentes circulares de painel: o alvo de toque continua ocupando toda a célula.
+   O brilho representa somente bits confirmados pela API; âmbar indica alteração pendente. */
+#manual .outputs,#manual .inputs{container-type:size;align-items:stretch;justify-items:stretch}
+#manual .outputs{--cols:6;--rows:4;--diameter:48px}
+#manual .inputs{--cols:8;--rows:2;--diameter:43px}
+#manual .outputs button,#manual .led{
+  --lit:#ff303b;--core:#ffb5ac;--edge:#a3000b;--halo:rgba(255,32,45,.68);
+  min-width:0;min-height:0;display:grid;place-items:center;position:relative;
+  padding:0;border:0;border-radius:8px;background:transparent;gap:0;color:var(--ink);
+}
+#manual .led{--lit:#20e96d;--core:#c1ffba;--edge:#087338;--halo:rgba(30,237,104,.62)}
+#manual .outputs button:disabled{opacity:1}
+#manual .lens{
+  display:grid;place-items:center;position:relative;isolation:isolate;
+  width:28px;height:28px;max-width:100%;max-height:100%;margin:0;
+  width:min(var(--diameter),calc((100cqw - (var(--cols) - 1)*4px)/var(--cols) - 4px),calc((100cqh - (var(--rows) - 1)*4px)/var(--rows) - 4px));
+  height:auto;aspect-ratio:1/1;border-radius:50%;border:1px solid #586473;
+  background:radial-gradient(circle at 36% 25%,#47515c 0%,#28323b 30%,#151c24 67%,#080d13 100%);
+  box-shadow:0 0 0 2px #0b1119,inset 0 1px 2px #8994a04d,inset 0 -3px 6px #0009;
+  font-style:normal;color:#d0d8e1;transition:background .1s,box-shadow .12s,border-color .1s;
+}
+#manual .lens b{position:relative;z-index:1;font-size:clamp(9px,3vw,13px);line-height:1;font-weight:750;letter-spacing:.1px}
+#manual .lens::after{content:"";position:absolute;top:9%;left:20%;width:53%;height:31%;border-radius:50%;background:linear-gradient(180deg,#ffffff42,transparent);pointer-events:none}
+#manual .outputs button.on,#manual .outputs button.pending{background:transparent;border:0;outline:none}
+#manual .outputs button.on .lens,#manual .led.active .lens{
+  border-color:var(--lit);color:#fff;text-shadow:0 1px 3px #000c;
+  background:radial-gradient(circle at 38% 30%,var(--core) 0%,var(--lit) 35%,var(--edge) 82%);
+  box-shadow:0 0 0 2px #151b22,0 0 5px var(--lit),0 0 11px var(--halo),inset 0 0 5px #fff5;
+}
+#manual .outputs button.pending .lens{outline:2px solid var(--warn);outline-offset:2px}
+#manual .outputs button.unknown .lens,#manual .led.unknown .lens{
+  border-style:dashed;opacity:.65;background:radial-gradient(circle at 36% 25%,#343d47,#10161d 75%);box-shadow:0 0 0 1px #0b1119;
+}
+#manual .outputs button:focus-visible .lens{outline:2px solid var(--accent);outline-offset:3px}
+#manual .outputs button .bit-value{display:none}
+@media(max-height:420px){#manual .outputs{--cols:8;--rows:3;--diameter:42px}#manual .inputs{--diameter:40px}}
+@media(max-height:260px) and (min-width:500px){#manual .outputs{--cols:12;--rows:2;--diameter:38px}#manual .inputs{--cols:16;--rows:1;--diameter:36px}}
+@media(prefers-reduced-motion:reduce){#manual .lens{transition:none}}
 </style>
 </head>
 <body>
@@ -97,9 +136,9 @@ textarea{flex:1;min-height:35px;resize:none;white-space:pre-wrap;overflow-wrap:a
 <section id="serial" hidden><div class="card"><div class="split"><h2>Terminal</h2><span id="logPage" class="muted">Ao vivo</span></div><div class="row"><button id="help" data-link>HELP</button><button id="ping" data-link>PING</button><button id="clear">Limpar</button><button id="copy">Copiar</button></div><div class="command-row"><input id="command" autocomplete="off" spellcheck="false" placeholder="IN?"><button id="send" class="primary" data-link>Enviar</button></div><pre id="log"></pre><div class="row"><button id="logPrev">◀ Anterior</button><button id="logNext">Próxima ▶</button><button id="logLive">Ao vivo</button></div></div></section>
 <section id="settings" hidden>
 <div class="subnav"><button data-settings-part="comm" class="active">Serial</button><button data-settings-part="api">API</button><button data-settings-part="about">Lab</button></div>
-<div class="card"><div id="settings-comm" class="panel"><h2>Comunicação</h2><p id="nativeHint" class="hint" hidden>Baud e terminador definidos na conexão nativa.</p><div class="field-grid"><label>Baud rate<input id="baud" type="number" min="300" max="2000000" placeholder="—"></label><label>Terminador<select id="ending"><option>LF</option><option>CRLF</option><option>CR</option></select></label><label>Timeout (ms)<input id="timeout" type="number" min="50" max="60000" value="1000"></label><label>IN? (ms)<input id="interval" type="number" min="25" max="250" value="100"></label></div><label><input id="syncOnConnect" type="checkbox"> Consultar OUT? ao conectar</label><p class="hint short-hide">Ative somente se OUT? funcionar no firmware.</p></div>
+<div class="card"><div id="settings-comm" class="panel"><h2>Comunicação</h2><p id="nativeHint" class="hint" hidden>Baud e terminador definidos na conexão nativa.</p><div class="field-grid"><label>Baud rate<input id="baud" type="number" min="300" max="2000000" placeholder="—"></label><label>Terminador<select id="ending"><option>LF</option><option>CRLF</option><option>CR</option></select></label><label>Timeout (ms)<input id="timeout" type="number" min="50" max="60000" value="1000"></label><label>IN? (ms)<input id="interval" type="number" min="25" max="250" value="100"></label></div><label><input id="syncOnConnect" type="checkbox" checked> Sincronizar saídas ao conectar</label><p class="hint short-hide">Ativo por padrão. Se OUT? não responder e a USB cair, desative esta opção e salve antes de reconectar.</p></div>
 <div id="settings-api" class="panel" hidden><h2>Comandos auxiliares</h2><label>ACK<input id="ackCommand" value="ACK?"></label><label>Consumo<input id="measureCommand" value="CURRENT?"></label><p class="hint short-hide">Sintaxe auxiliar configurável. IN? e OUT: preservados.</p></div>
-<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.0</b></p><p id="sha" class="muted"></p><button id="theme" class="full">Alternar tema claro/escuro</button><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
+<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.1</b></p><p id="sha" class="muted"></p><button id="theme" class="full">Alternar tema claro/escuro</button><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
 <button id="saveSettings" class="full primary">Salvar ajustes</button></div></section>
 </main>
 <script id="protocol">
@@ -119,7 +158,7 @@ const Protocol={
 <script id="application">
 "use strict";
 const $=id=>document.getElementById(id),zero="0".repeat(24),host=window.NativeLab;
-let connected=false,opening=false,inFlight=false,confirmed=null,desired=null,writePending=false,inputs=null,activePage="manual",pollAt=0,auxAt=0,lastIn=0,connectAt=0,readTimes=[],readSamples=[],jobs=[],program=null,programEpoch=0,seq=0,pending=null,loopTimer=null,auxTurn=0,session=0;
+let connected=false,opening=false,inFlight=false,outSyncPending=false,confirmed=null,desired=null,writePending=false,inputs=null,activePage="manual",pollAt=0,auxAt=0,lastIn=0,connectAt=0,readTimes=[],readSamples=[],jobs=[],program=null,programEpoch=0,seq=0,pending=null,loopTimer=null,auxTurn=0,session=0;
 const outputs=[],leds=[];const now=()=>performance.now();
 const configKeys=["baud","ending","timeout","interval","ackCommand","measureCommand","syncOnConnect"];
 function setStatus(s){$("status").textContent=s;$("status").title=s;}
@@ -141,6 +180,9 @@ function cfg(){return {timeout:numeric("timeout",50,60000),interval:numeric("int
 function store(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function get(k,d){try{return localStorage.getItem(k)??d;}catch(e){return d;}}
 for(const k of configKeys){let el=$(k),v=get(k,null);if(v!==null){if(el.type==="checkbox")el.checked=v==="true";else el.value=v;}}
+ // Migração única: a versão anterior tinha OUT? desativado por padrão.
+ // Depois da primeira atualização, respeitar a opção salva pelo operador.
+ if(get("syncDefault051",null)===null){$("syncOnConnect").checked=true;store("syncOnConnect","true");store("syncDefault051","1");}
 $("program").value=get("program",$("program").value);
 let editorPages=[],editorIndex=0;
 function resetEditor(){const lines=$("program").value.split("\n");editorPages=[];for(let i=0;i<lines.length;i+=5)editorPages.push(lines.slice(i,i+5).join("\n"));if(!editorPages.length)editorPages=[""];editorIndex=0;renderEditor();}
@@ -163,22 +205,23 @@ function refresh(){
   $("usb").textContent=connected?"USB ON":"USB OFF";$("usb").classList.toggle("ok",connected);
   $("connect").disabled=connected||opening||!host;$("disconnect").disabled=!connected&&!opening;
   document.querySelectorAll("[data-link]").forEach(b=>b.disabled=!connected||!!program);
-  const allow=connected&&desired!==null&&!program;
+  const allow=connected&&desired!==null&&!program&&!outSyncPending;
   document.querySelectorAll("[data-output]").forEach(b=>b.disabled=!allow);
-  $("initZero").hidden=!connected||desired!==null||!!program;
-  $("stopProgram").disabled=!program;$("runProgram").disabled=!connected||!!program||writePending;
-  $("outState").textContent=desired===null?"Sem sincronismo":writePending||desired!==confirmed?"Pendente":"Confirmado";
-  $("outState").className="pill "+(desired===null?"":desired!==confirmed||writePending?"warn":"ok");
+  $("initZero").hidden=!connected||desired!==null||!!program||outSyncPending;
+  $("outRead").disabled=!connected||!!program||outSyncPending;
+  $("stopProgram").disabled=!program;$("runProgram").disabled=!connected||!!program||writePending||outSyncPending;
+  $("outState").textContent=outSyncPending?"Sincronizando…":desired===null?"Sem sincronismo":writePending||desired!==confirmed?"Pendente":"Confirmado";
+  $("outState").className="pill "+(outSyncPending?"warn":desired===null?"":desired!==confirmed||writePending?"warn":"ok");
   $("outRaw").textContent="OUT="+(confirmed??"—");
-  $("outSummary").textContent=desired===null?"Sincronize ou inicialize antes de acionar.":desired.split("").filter(x=>x==="1").length+"/24 bits em 1";
-  for(let i=0;i<24;i++){const b=outputs[i];if(!b)continue;const d=desired?.[i],c=confirmed?.[i];b.disabled=!allow;b.classList.toggle("on",c==="1");b.classList.toggle("pending",d!==undefined&&d!==c);b.querySelector("span").textContent=d??"—";b.setAttribute("aria-pressed",d==="1"?"true":"false");}
+  $("outSummary").textContent=outSyncPending?"Consultando estado das saídas…":confirmed===null?"Estado desconhecido · não acionado pelo app":confirmed.split("").filter(x=>x==="1").length+"/24 bits em 1";
+  for(let i=0;i<24;i++){const b=outputs[i];if(!b)continue;const d=desired?.[i],c=confirmed?.[i];b.disabled=!allow;b.classList.toggle("on",c==="1");b.classList.toggle("unknown",c===undefined);b.classList.toggle("pending",d!==undefined&&d!==c);b.querySelector("span").textContent=d??"—";b.setAttribute("aria-pressed",c==="1"?"true":"false");b.setAttribute("aria-label","Saída "+(i+1)+": "+(c===undefined?"desconhecida":c==="1"?"ligada":"desligada")+(d!==undefined&&d!==c?", alteração pendente":""));}
   $("inSummary").textContent=inputs===null?"Sem leitura recente":inputs.split("").filter(x=>x==="1").length+"/16 bits em 1";
-  for(let i=0;i<16;i++){if(leds[i]){leds[i].classList.toggle("active",inputs?.[i]==="1");leds[i].classList.toggle("unknown",inputs===null);}}
+  for(let i=0;i<16;i++){if(leds[i]){leds[i].classList.toggle("active",inputs?.[i]==="1");leds[i].classList.toggle("unknown",inputs===null);leds[i].setAttribute("aria-label","Entrada "+(i+1)+": "+(inputs===null?"desconhecida":inputs[i]==="1"?"ligada":"desligada"));}}
 }
-for(let i=0;i<24;i++){let b=document.createElement("button");b.innerHTML="<b>"+String(i+1).padStart(2,"0")+"</b><span>—</span>";b.onclick=()=>{if(!connected||desired===null||program)return;setOutputs(desired.slice(0,i)+(desired[i]==="1"?"0":"1")+desired.slice(i+1));};$("outputs").append(b);outputs.push(b);}
-for(let i=0;i<16;i++){let d=document.createElement("div");d.className="led unknown";d.innerHTML="<i></i>"+String(i+1).padStart(2,"0");$("inputs").append(d);leds.push(d);}
+for(let i=0;i<24;i++){let b=document.createElement("button");b.innerHTML="<i class=\"lens\"><b>"+String(i+1).padStart(2,"0")+"</b></i><span class=\"bit-value\" aria-hidden=\"true\">—</span>";b.onclick=()=>{if(!connected||desired===null||program)return;setOutputs(desired.slice(0,i)+(desired[i]==="1"?"0":"1")+desired.slice(i+1));};$("outputs").append(b);outputs.push(b);}
+for(let i=0;i<16;i++){let d=document.createElement("div");d.className="led unknown";d.setAttribute("role","img");d.innerHTML="<i class=\"lens\"><b>"+String(i+1).padStart(2,"0")+"</b></i>";$("inputs").append(d);leds.push(d);}
 for(const model of ["P12","P7","P6","P2"]){let b=document.createElement("button");b.textContent=model;b.dataset.link="";b.onclick=()=>{if(confirm("Selecionar placa "+model+"?"))queue("MODEL:"+model);};$("models").append(b);}
-function clearHardware(){confirmed=null;desired=null;writePending=false;inputs=null;readTimes=[];lastIn=0;connectAt=0;readSamples=[];$("rate").textContent="— Hz";$("ack").textContent="ACK —";$("modelValue").textContent="—";for(const k of ["voltage","current","power"])$(k).textContent="—";drawChart();}
+function clearHardware(){confirmed=null;desired=null;writePending=false;outSyncPending=false;inputs=null;readTimes=[];lastIn=0;connectAt=0;readSamples=[];$("rate").textContent="— Hz";$("ack").textContent="ACK —";$("modelValue").textContent="—";for(const k of ["voltage","current","power"])$(k).textContent="—";drawChart();}
 function setOutputs(bits){if(!Protocol.validBits(bits,24))return;desired=bits;writePending=true;refresh();schedule(0);}
 function transport(cmd,prefix="",quiet=0){
   Protocol.validate(cmd);if(!host||!connected||pending)throw Error("Transporte indisponível");
@@ -189,7 +232,14 @@ window.LabHost={
   state(s){
     const was=connected;connected=s.connected;opening=s.opening;if(s.nativeUsb){$("legacyUsb").hidden=true;$("nativeHint").hidden=false;$("baud").readOnly=true;$("ending").disabled=true;if(s.baud>0)$("baud").value=s.baud;if(s.ending)$("ending").value=s.ending;$("nativeVersion").textContent=s.nativeVersion||"1.0.2";}$("version").textContent=s.version;$("sha").textContent=s.sha?"Git blob "+s.sha.slice(0,12):"";setStatus(s.message);
     if(!connected){if(was||pending){session++;if(pending){pending.reject(Error(s.message));pending=null;}jobs=[];program=null;programEpoch++;clearHardware();}}
-    else if(!was){session++;clearHardware();connectAt=now();pollAt=now();auxAt=now()+700;if($("syncOnConnect").checked)jobs.push({cmd:"OUT?",quiet:0,prefix:"OUT="});}
+    else if(!was){
+      session++;clearHardware();connectAt=now();pollAt=now();auxAt=now()+700;
+      // A cada nova sessão, consultar entradas primeiro e saídas logo depois.
+      // Não enviar nenhuma escrita automática; valores desconhecidos permanecem apagados.
+      $("live").checked=true;
+      jobs.push({cmd:"IN?",poll:true,initial:true});
+      if($("syncOnConnect").checked){outSyncPending=true;jobs.push({cmd:"OUT?",quiet:60,prefix:"",initialOut:true});}
+    }
     refresh();schedule(0);
   },
   reply(r){for(const l of r.lines||[])log("RX "+l);if(!r.ok)log("[ERRO] "+r.error);if(!pending||r.id!==pending.id)return;const p=pending;pending=null;if(r.ok)p.resolve(r.lines);else p.reject(Error(r.error||"Falha serial"));},
@@ -204,8 +254,8 @@ function queue(cmd,custom={}){
 }
 async function transact(cmd,token,custom={}){
   const out=cmd.startsWith("OUT:")?cmd.slice(4):null, isIn=cmd==="IN?",isOut=cmd==="OUT?",measure=cmd===$("measureCommand").value.trim(),ack=cmd===$("ackCommand").value.trim(),readOnly=cmd.endsWith("?")||cmd==="HELP"||cmd==="PING";
-  const prefix=custom.prefix??(out!==null||isOut?"OUT=":isIn?"IN=":"");
-  const quiet=custom.quiet??(prefix?0:cmd==="HELP"?160:25);
+  const prefix=custom.prefix??(out!==null?"OUT=":isIn?"IN=":"");
+  const quiet=custom.quiet??(isOut?60:prefix?0:cmd==="HELP"?160:25);
   if(!readOnly&&out===null){confirmed=null;desired=null;writePending=false;inputs=null;refresh();}
   let lines=await transport(cmd,prefix,quiet);if(token!==session||!connected)throw Error("Sessão encerrada");
   if(out!==null){if(!Protocol.confirm(lines,out)){confirmed=null;desired=null;writePending=false;throw Error("OUT não confirmou os 24 bits enviados");}confirmed=out;if(!writePending)desired=out;}
@@ -224,7 +274,8 @@ async function tick(){
   const t=now(),token=session;let task=null;
   // Leituras vencidas há 200 ms precedem escritas; no restante, a escrita mais recente tem prioridade.
   const pollDue=$("live").checked&&t>=pollAt;
-  if(pollDue&&lastIn&&t-lastIn>=200)task={cmd:"IN?",poll:true};
+  if(jobs[0]?.initial||jobs[0]?.initialOut)task=jobs.shift();
+  else if(pollDue&&lastIn&&t-lastIn>=200)task={cmd:"IN?",poll:true};
   else if(writePending&&desired!==null&&!program){task={cmd:Protocol.out(desired),write:true};writePending=false;}
   else if(jobs.length)task=jobs.shift();
   else if(pollDue)task={cmd:"IN?",poll:true};
@@ -244,13 +295,13 @@ async function tick(){
   }catch(e){
     if(token===session){
       setStatus(e.message);if(task.write||task.cmd.startsWith("OUT:")){desired=null;confirmed=null;writePending=false;}
-      if(task.cmd==="OUT?"){desired=null;confirmed=null;writePending=false;}
+      if(task.cmd==="OUT?"){desired=null;confirmed=null;writePending=false;setStatus("OUT? sem sincronismo · confira suporte no firmware");}
       if(task.cmd==="IN?"){inputs=null;pollAt=now()+c.interval;}
       if(task.aux)$("aux").checked=false;
       if(program){program=null;programEpoch++;$("programStatus").textContent="Interrompido: "+e.message;}
       refresh();
     }
-  }finally{inFlight=false;refresh();if(connected)schedule(0);}
+  }finally{if(task.initialOut&&token===session)outSyncPending=false;inFlight=false;refresh();if(connected)schedule(0);}
 }
 setInterval(()=>{if(connected)updateRate();},250);
 $("connect").onclick=()=>{try{if(host&&typeof host.chooseUsb==="function"){host.chooseUsb();return;}cfg();const baud=numeric("baud",300,2000000);if(host){configKeys.forEach(k=>store(k,$(k).type==="checkbox"?String($(k).checked):$(k).value));host.connect(baud,$("ending").value);}}catch(e){setStatus(e.message);switchPage("settings");}};
@@ -276,7 +327,7 @@ document.querySelectorAll("[data-pattern]").forEach(b=>b.onclick=()=>{try{let ms
 $("pingProgram").onclick=()=>{$("program").value="PING | PONG\nWAIT 250\nPING | PONG";resetEditor();selectPart("auto","editor",["patterns","editor"]);};
 $("saveProgram").onclick=()=>{try{Protocol.parse($("program").value);store("program",$("program").value);$("programStatus").textContent="Programa salvo.";}catch(e){$("programStatus").textContent=e.message;}};
 $("validateProgram").onclick=()=>{try{$("programStatus").textContent=Protocol.parse($("program").value).length+" etapas válidas.";}catch(e){$("programStatus").textContent=e.message;}};
-$("runProgram").onclick=()=>{try{if(!connected||program||writePending)return;let steps=Protocol.parse($("program").value),count=numeric("reps",1,1000);if(!confirm("Executar "+steps.length+" etapas × "+count+"? Use somente em bancada isolada."))return;program={steps,count,rep:1,index:0,waitUntil:now(),epoch:++programEpoch};$("programStatus").textContent="Em execução…";refresh();schedule(0);}catch(e){$("programStatus").textContent=e.message;}};
+$("runProgram").onclick=()=>{try{if(!connected||program||writePending||outSyncPending)return;let steps=Protocol.parse($("program").value),count=numeric("reps",1,1000);if(!confirm("Executar "+steps.length+" etapas × "+count+"? Use somente em bancada isolada."))return;program={steps,count,rep:1,index:0,waitUntil:now(),epoch:++programEpoch};$("programStatus").textContent="Em execução…";refresh();schedule(0);}catch(e){$("programStatus").textContent=e.message;}};
 $("stopProgram").onclick=()=>{program=null;programEpoch++;$("programStatus").textContent="Parada solicitada; a transação em curso pode terminar. Confira saídas.";refresh();schedule(0);};
 $("saveSettings").onclick=()=>{try{cfg();if(!host||typeof host.chooseUsb!=="function")numeric("baud",300,2000000);Protocol.validate($("ackCommand").value.trim());Protocol.validate($("measureCommand").value.trim());configKeys.forEach(k=>store(k,$(k).type==="checkbox"?String($(k).checked):$(k).value));setStatus("Ajustes salvos; baud/terminador são definidos na conexão USB.");}catch(e){setStatus(e.message);}};
 $("theme").onclick=()=>{document.body.classList.toggle("light");store("theme",document.body.classList.contains("light")?"light":"dark");drawChart();};

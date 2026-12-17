@@ -23,8 +23,59 @@ try{
     assert.deepEqual(bad,[],width+'x'+height+' '+name+' '+selector);
    }
   }
+  await page.locator('[data-page="manual"]').click();
+  // Nas dimensões reduzidas, testar as duas subpáginas e a geometria das lentes.
+  for(const part of ['out','in']){
+   const tab=page.locator('[data-manual-part="'+part+'"]');
+   if(await tab.isVisible())await tab.click();
+   const lenses=await page.locator('#manual .lens:visible').evaluateAll(nodes=>nodes.map(x=>{const r=x.getBoundingClientRect();return {w:r.width,h:r.height,left:r.left,top:r.top,right:r.right,bottom:r.bottom};}));
+   assert.ok(lenses.length>0);
+   for(const r of lenses){assert.ok(r.w>=8&&Math.abs(r.w-r.h)<=1.5&&r.left>=0&&r.top>=0&&r.right<=width+.5&&r.bottom<=height+.5,JSON.stringify({width,height,r}));}
+  }
   assert.deepEqual(errors,[]);
   await page.close();
  }
+
+ // Simulação de uma conexão real: sincronizar sem escrever, respeitar confirmação e limpar na desconexão.
+ const page=await browser.newPage({viewport:{width:412,height:650}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+   window.commands=[];window.failOut=false;window.holdWrite=false;
+   window.NativeLab={ready(){},chooseUsb(){},disconnect(){},copyLog(){},request(id,cmd){
+     commands.push(cmd);
+     const result=cmd==='IN?'?['IN=1000000000000001']:cmd==='OUT?'?(failOut?['Comando desconhecido']:['OUT=100000000000000000000001']):cmd.startsWith('OUT:')?['OUT='+cmd.slice(4)]:['OK'];
+     if(holdWrite&&cmd.startsWith('OUT:')){window.releaseWrite=()=>LabHost.reply({id,ok:true,lines:result});return;}
+     setTimeout(()=>LabHost.reply({id,ok:true,lines:result}),10);
+   }};
+ });
+ await page.goto('file://'+process.cwd()+'/lab/index.html');
+ const connect=()=>page.evaluate(()=>LabHost.state({connected:true,opening:false,nativeUsb:true,nativeVersion:'1.0.4',baud:115200,ending:'LF',version:'0.5.1',message:'USB conectado',sha:'abc'}));
+ const disconnect=()=>page.evaluate(()=>LabHost.state({connected:false,opening:false,message:'USB desconectado',version:'0.5.1',sha:'abc'}));
+ await connect();
+ await page.waitForFunction(()=>document.querySelectorAll('#outputs button.on').length===2&&document.querySelectorAll('#inputs .active').length===2);
+ assert.deepEqual(await page.evaluate(()=>commands.slice(0,2)),['IN?','OUT?']);
+ assert.equal(await page.evaluate(()=>commands.some(c=>c.startsWith('OUT:'))),false);
+ assert.equal(await page.locator('#outputs button.unknown').count(),0);
+ assert.equal(await page.locator('#outputs button.on').count(),2);
+ await page.evaluate(()=>window.holdWrite=true);
+ await page.locator('#outputs button').nth(1).click();
+ await page.waitForFunction(()=>typeof window.releaseWrite==='function');
+ assert.equal(await page.locator('#outputs button').nth(1).evaluate(b=>b.classList.contains('pending')&&!b.classList.contains('on')),true);
+ await page.evaluate(()=>{holdWrite=false;releaseWrite();});
+ await page.waitForFunction(()=>document.querySelectorAll('#outputs button.on').length===3);
+ assert.ok(await page.evaluate(()=>commands.includes('OUT:110000000000000000000001')));
+ await disconnect();
+ await page.waitForFunction(()=>document.querySelectorAll('#outputs button.unknown').length===24&&document.querySelectorAll('#inputs .unknown').length===16);
+ await page.evaluate(()=>{window.failOut=true;window.commands=[];});
+ await connect();
+ await page.waitForFunction(()=>document.getElementById('outState').textContent==='Sem sincronismo'&&commands.includes('OUT?'));
+ assert.equal(await page.locator('#outputs button.unknown').count(),24);
+ assert.equal(await page.locator('#outputs button.on').count(),0);
+ assert.equal(await page.locator('#outputs button:disabled').count(),24);
+ assert.equal(await page.evaluate(()=>commands.some(c=>c.startsWith('OUT:'))),false);
+ assert.deepEqual(errors,[]);
+ await page.close();
+ console.log('Sincronização inicial IN?/OUT?, confirmação, desconexão e resposta OUT? inválida: OK.');
+
  console.log('Layout sem estouro de controles nas seis dimensões testadas.');
 }finally{await browser.close();}
