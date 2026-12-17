@@ -35,3 +35,6 @@ Consulte [HISTORICO_TECNICO.md](HISTORICO_TECNICO.md) para incidentes, soluçõe
 
 ## Interface 0.5.1 — indicadores e sincronização
 Lentes circulares vermelhas (OUT confirmado) e verdes (IN válido); estados desconhecidos apagados/tracejados, escrita pendente em âmbar. A cada conexão consultar IN? primeiro e OUT? em seguida, com polling de entradas ativo. OUT? ativo por padrão após migração única; nenhuma escrita automática. Se OUT? não for suportado, desative e salve em Ajustes > Serial. Se não houver resposta alguma, o transporte nativo 1.0.4 encerra por timeout; o HTML não altera essa política. Sem sincronismo válido, saídas bloqueadas até confirmação ou inicialização autorizada. APK e firmware inalterados.
+
+## Interface 0.5.2 — LEDs físicos em SVG
+Entradas verdes acima das saídas vermelhas, logo após o menu I/O. Cada LED tem SVG autocontido com corpo colorido, flange, eletrodos, reflexos e brilho somente após confirmação. A numeração fica sob a lente; as 24 saídas mantêm toda a célula clicável. Estados desconhecidos e pendentes recebem anéis distintos. Em altura muito reduzida (até 350 px de WebView) os bancos usam subpáginas, começando pelas entradas. A rotina USB, API e sincronização da UI 0.5.1 permanecem inalteradas.

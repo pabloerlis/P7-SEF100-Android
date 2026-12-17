@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="sef100-lab-bridge" content="1">
-<meta name="sef100-lab-version" content="0.5.1">
+<meta name="sef100-lab-version" content="0.5.2">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SEF100 Lab</title>
 <style>
@@ -72,44 +72,56 @@ textarea{flex:1;min-height:35px;resize:none;white-space:pre-wrap;overflow-wrap:a
   #auto .pattern-grid .row{display:contents}
 }
 
-/* Lentes circulares de painel: o alvo de toque continua ocupando toda a célula.
-   O brilho representa somente bits confirmados pela API; âmbar indica alteração pendente. */
+/* LED de resina colorida, vista superior, inspirado nos componentes da placa.
+   A área clicável é a célula inteira; apenas saídas aceitam interação.
+   Sem dependências externas: cada lente é um SVG vetorial autocontido. */
 #manual .outputs,#manual .inputs{container-type:size;align-items:stretch;justify-items:stretch}
-#manual .outputs{--cols:6;--rows:4;--diameter:48px}
-#manual .inputs{--cols:8;--rows:2;--diameter:43px}
+#manual .inputs{--cols:8;--rows:2;--diameter:56px}
+#manual .outputs{--cols:6;--rows:4;--diameter:64px}
+#manual .in-card{flex:1}
+#manual .out-card{flex:1.8}
 #manual .outputs button,#manual .led{
-  --lit:#ff303b;--core:#ffb5ac;--edge:#a3000b;--halo:rgba(255,32,45,.68);
-  min-width:0;min-height:0;display:grid;place-items:center;position:relative;
-  padding:0;border:0;border-radius:8px;background:transparent;gap:0;color:var(--ink);
+  display:grid;place-items:center;min-width:0;min-height:0;padding:0;gap:0;
+  position:relative;border:0;border-radius:8px;background:transparent;color:var(--ink);
+  -webkit-tap-highlight-color:transparent;
 }
-#manual .led{--lit:#20e96d;--core:#c1ffba;--edge:#087338;--halo:rgba(30,237,104,.62)}
 #manual .outputs button:disabled{opacity:1}
-#manual .lens{
-  display:grid;place-items:center;position:relative;isolation:isolate;
-  width:28px;height:28px;max-width:100%;max-height:100%;margin:0;
-  width:min(var(--diameter),calc((100cqw - (var(--cols) - 1)*4px)/var(--cols) - 4px),calc((100cqh - (var(--rows) - 1)*4px)/var(--rows) - 4px));
-  height:auto;aspect-ratio:1/1;border-radius:50%;border:1px solid #586473;
-  background:radial-gradient(circle at 36% 25%,#47515c 0%,#28323b 30%,#151c24 67%,#080d13 100%);
-  box-shadow:0 0 0 2px #0b1119,inset 0 1px 2px #8994a04d,inset 0 -3px 6px #0009;
-  font-style:normal;color:#d0d8e1;transition:background .1s,box-shadow .12s,border-color .1s;
-}
-#manual .lens b{position:relative;z-index:1;font-size:clamp(9px,3vw,13px);line-height:1;font-weight:750;letter-spacing:.1px}
-#manual .lens::after{content:"";position:absolute;top:9%;left:20%;width:53%;height:31%;border-radius:50%;background:linear-gradient(180deg,#ffffff42,transparent);pointer-events:none}
 #manual .outputs button.on,#manual .outputs button.pending{background:transparent;border:0;outline:none}
-#manual .outputs button.on .lens,#manual .led.active .lens{
-  border-color:var(--lit);color:#fff;text-shadow:0 1px 3px #000c;
-  background:radial-gradient(circle at 38% 30%,var(--core) 0%,var(--lit) 35%,var(--edge) 82%);
-  box-shadow:0 0 0 2px #151b22,0 0 5px var(--lit),0 0 11px var(--halo),inset 0 0 5px #fff5;
+#manual .lens{
+  display:block;width:28px;height:28px;margin:0;
+  width:max(1px,min(var(--diameter),calc((100cqw - (var(--cols) - 1)*4px)/var(--cols)),calc((100cqh - (var(--rows) - 1)*4px)/var(--rows))));
+  height:auto;aspect-ratio:1/1;max-width:100%;max-height:100%;overflow:visible;
+  pointer-events:none;
 }
-#manual .outputs button.pending .lens{outline:2px solid var(--warn);outline-offset:2px}
-#manual .outputs button.unknown .lens,#manual .led.unknown .lens{
-  border-style:dashed;opacity:.65;background:radial-gradient(circle at 36% 25%,#343d47,#10161d 75%);box-shadow:0 0 0 1px #0b1119;
-}
-#manual .outputs button:focus-visible .lens{outline:2px solid var(--accent);outline-offset:3px}
+#manual .lens .led-on,#manual .lens .led-glow{opacity:0}
+#manual .lens .led-off{opacity:1}
+#manual .lens .led-on,#manual .lens .led-off,#manual .lens .led-glow{transition:opacity 100ms linear}
+#manual .on .lens .led-on,#manual .active .lens .led-on,#manual .on .lens .led-glow,#manual .active .lens .led-glow{opacity:1}
+#manual .on .lens .led-off,#manual .active .lens .led-off{opacity:0}
+#manual .lens .led-number{fill:var(--ink);font-family:system-ui,sans-serif;font-size:13px;font-weight:700;letter-spacing:.25px}
+#manual .lens .led-unknown,#manual .lens .led-pending{opacity:0}
+#manual .unknown .lens .led-off{opacity:.57}
+#manual .unknown .lens .led-unknown{opacity:1}
+#manual .pending .lens .led-pending{opacity:1}
+#manual .outputs button:focus-visible .lens{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
+#manual .outputs button:active:not(:disabled) .lens{transform:scale(.94)}
 #manual .outputs button .bit-value{display:none}
-@media(max-height:420px){#manual .outputs{--cols:8;--rows:3;--diameter:42px}#manual .inputs{--diameter:40px}}
-@media(max-height:260px) and (min-width:500px){#manual .outputs{--cols:12;--rows:2;--diameter:38px}#manual .inputs{--cols:16;--rows:1;--diameter:36px}}
-@media(prefers-reduced-motion:reduce){#manual .lens{transition:none}}
+@media(max-height:420px){
+  #manual .outputs{--cols:8;--rows:3;--diameter:48px}
+  #manual .inputs{--diameter:46px}
+}
+@media(min-height:351px) and (max-height:420px){
+  /* Ainda cabem os dois bancos na tela: entradas acima, saídas abaixo. */
+  #manualParts{display:none}
+  #manual[data-part] .in-card,#manual[data-part] .out-card{display:flex}
+  #manual .in-card{flex:1}
+  #manual .out-card{flex:1.8}
+}
+@media(max-height:260px) and (min-width:500px){
+  #manual .outputs{--cols:12;--rows:2;--diameter:46px}
+  #manual .inputs{--cols:16;--rows:1;--diameter:44px}
+}
+@media(prefers-reduced-motion:reduce){#manual .lens *{transition:none!important}}
 </style>
 </head>
 <body>
@@ -120,10 +132,10 @@ textarea{flex:1;min-height:35px;resize:none;white-space:pre-wrap;overflow-wrap:a
 <nav id="nav"><button data-page="manual" class="active">I/O</button><button data-page="board">Placa</button><button data-page="meter">INA</button><button data-page="auto">Testes</button><button data-page="serial">Serial</button><button data-page="settings">Ajustes</button></nav>
 </header>
 <main>
-<section id="manual" data-part="out">
-<div class="subnav" id="manualParts"><button data-manual-part="out" class="active">24 saídas</button><button data-manual-part="in">16 entradas</button></div>
-<div class="card out-card"><div class="split"><h2>24 saídas</h2><span id="outState" class="pill">Sem sincronismo</span></div><p id="outSummary" class="muted">Conecte e sincronize.</p><div id="outputs" class="grid outputs"></div><div class="row"><button id="allOn" data-output>ON</button><button id="allOff" data-output>OFF</button><button id="outRead" data-link>Sincronizar</button></div><p id="outRaw" class="muted raw">OUT=—</p><button id="initZero" class="full danger" hidden>Inicializar 24 zeros</button></div>
+<section id="manual" data-part="in">
+<div class="subnav" id="manualParts"><button data-manual-part="in" class="active">16 entradas</button><button data-manual-part="out">24 saídas</button></div>
 <div class="card in-card"><div class="split"><h2>16 entradas</h2><span id="rate" class="pill rate">— Hz</span></div><p id="inSummary" class="muted">Sem leitura</p><div id="inputs" class="grid inputs"></div><div class="split"><label><input type="checkbox" id="live" checked> Ao vivo</label><span id="rateNote" class="hint">Alvo 10 Hz · mínimo 4 Hz</span></div></div>
+<div class="card out-card"><div class="split"><h2>24 saídas</h2><span id="outState" class="pill">Sem sincronismo</span></div><p id="outSummary" class="muted">Conecte e sincronize.</p><div class="row"><button id="allOn" data-output>ON</button><button id="allOff" data-output>OFF</button><button id="outRead" data-link>Sincronizar</button></div><p id="outRaw" class="muted raw">OUT=—</p><button id="initZero" class="full danger" hidden>Inicializar 24 zeros</button><div id="outputs" class="grid outputs"></div></div>
 </section>
 <section id="board" hidden><div class="card"><div class="split"><h2>Modelo da placa</h2><span id="ack" class="pill">ACK —</span></div><p class="muted">Modelo consultado: <b id="modelValue">—</b></p><div class="row models" id="models"></div><div class="row"><button id="modelRead" data-link>Modelo?</button><button id="ackRead" data-link>ACK?</button></div><p class="hint short-hide">Comandos auxiliares de referência, ainda sujeitos à validação no firmware.</p><button id="reset" class="full danger" data-link>RESET GERAL</button><p class="hint short-hide">Somente bancada isolada. Desconectar não garante desligamento das saídas.</p></div></section>
 <section id="meter" hidden><div class="card"><div class="split"><h2>Instrumentação</h2><button id="measure" data-link>Consultar</button></div><div class="grid metrics"><div class="metric"><small>Tensão</small><strong id="voltage">—</strong><small>V</small></div><div class="metric"><small>Corrente</small><strong id="current">—</strong><small>mA</small></div><div class="metric"><small>Potência</small><strong id="power">—</strong><small>W</small></div></div><canvas id="chart" aria-label="Gráfico de corrente"></canvas><label><input id="aux" type="checkbox"> Consultas automáticas ACK / consumo</label><p class="hint short-hide">Somente leituras reconhecidas, sem valores simulados.</p></div></section>
@@ -138,7 +150,7 @@ textarea{flex:1;min-height:35px;resize:none;white-space:pre-wrap;overflow-wrap:a
 <div class="subnav"><button data-settings-part="comm" class="active">Serial</button><button data-settings-part="api">API</button><button data-settings-part="about">Lab</button></div>
 <div class="card"><div id="settings-comm" class="panel"><h2>Comunicação</h2><p id="nativeHint" class="hint" hidden>Baud e terminador definidos na conexão nativa.</p><div class="field-grid"><label>Baud rate<input id="baud" type="number" min="300" max="2000000" placeholder="—"></label><label>Terminador<select id="ending"><option>LF</option><option>CRLF</option><option>CR</option></select></label><label>Timeout (ms)<input id="timeout" type="number" min="50" max="60000" value="1000"></label><label>IN? (ms)<input id="interval" type="number" min="25" max="250" value="100"></label></div><label><input id="syncOnConnect" type="checkbox" checked> Sincronizar saídas ao conectar</label><p class="hint short-hide">Ativo por padrão. Se OUT? não responder e a USB cair, desative esta opção e salve antes de reconectar.</p></div>
 <div id="settings-api" class="panel" hidden><h2>Comandos auxiliares</h2><label>ACK<input id="ackCommand" value="ACK?"></label><label>Consumo<input id="measureCommand" value="CURRENT?"></label><p class="hint short-hide">Sintaxe auxiliar configurável. IN? e OUT: preservados.</p></div>
-<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.1</b></p><p id="sha" class="muted"></p><button id="theme" class="full">Alternar tema claro/escuro</button><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
+<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.2</b></p><p id="sha" class="muted"></p><button id="theme" class="full">Alternar tema claro/escuro</button><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
 <button id="saveSettings" class="full primary">Salvar ajustes</button></div></section>
 </main>
 <script id="protocol">
@@ -218,8 +230,47 @@ function refresh(){
   $("inSummary").textContent=inputs===null?"Sem leitura recente":inputs.split("").filter(x=>x==="1").length+"/16 bits em 1";
   for(let i=0;i<16;i++){if(leds[i]){leds[i].classList.toggle("active",inputs?.[i]==="1");leds[i].classList.toggle("unknown",inputs===null);leds[i].setAttribute("aria-label","Entrada "+(i+1)+": "+(inputs===null?"desconhecida":inputs[i]==="1"?"ligada":"desligada"));}}
 }
-for(let i=0;i<24;i++){let b=document.createElement("button");b.innerHTML="<i class=\"lens\"><b>"+String(i+1).padStart(2,"0")+"</b></i><span class=\"bit-value\" aria-hidden=\"true\">—</span>";b.onclick=()=>{if(!connected||desired===null||program)return;setOutputs(desired.slice(0,i)+(desired[i]==="1"?"0":"1")+desired.slice(i+1));};$("outputs").append(b);outputs.push(b);}
-for(let i=0;i<16;i++){let d=document.createElement("div");d.className="led unknown";d.setAttribute("role","img");d.innerHTML="<i class=\"lens\"><b>"+String(i+1).padStart(2,"0")+"</b></i>";$("inputs").append(d);leds.push(d);}
+// SVG de LED encapsulado: flange, resina translúcida, eletrodos, reflexos e emissão de luz.
+// IDs exclusivos impedem que os 40 gradientes interfiram entre si.
+function ledSvg(kind,index){
+  const id="led-"+kind+"-"+index,green=kind==="in";
+  const c=green?{rim:"#123e29",edge:"#146435",mid:"#319753",light:"#9cd6a2",dark:"#062e19",lit:"#30f569",core:"#dcffb8",halo:"#14ff59"}:
+    {rim:"#53151b",edge:"#941b24",mid:"#be323b",light:"#ff9d99",dark:"#4b080e",lit:"#ff3338",core:"#fff0bd",halo:"#ff162b"};
+  const n=String(index+1).padStart(2,"0");
+  return '<svg class="lens" viewBox="0 0 64 64" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+
+    '<defs>'+
+    '<radialGradient id="'+id+'-body" cx="34%" cy="26%" r="79%"><stop stop-color="'+c.light+'"/><stop offset=".34" stop-color="'+c.mid+'"/><stop offset=".76" stop-color="'+c.edge+'"/><stop offset="1" stop-color="'+c.dark+'"/></radialGradient>'+
+    '<radialGradient id="'+id+'-lit" cx="42%" cy="36%" r="68%"><stop stop-color="'+c.core+'"/><stop offset=".24" stop-color="'+c.lit+'"/><stop offset=".75" stop-color="'+c.lit+'"/><stop offset="1" stop-color="'+c.edge+'"/></radialGradient>'+
+    '<radialGradient id="'+id+'-glow"><stop stop-color="'+c.halo+'" stop-opacity=".94"/><stop offset=".48" stop-color="'+c.halo+'" stop-opacity=".62"/><stop offset="1" stop-color="'+c.halo+'" stop-opacity="0"/></radialGradient>'+
+    '<linearGradient id="'+id+'-reflection" x2=".8" y2="1"><stop stop-color="#fff" stop-opacity=".67"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>'+
+    '</defs>'+
+    '<ellipse cx="32" cy="47" rx="23" ry="5" fill="#000" opacity=".29"/>'+
+    '<circle class="led-glow" cx="32" cy="28" r="30" fill="url(#'+id+'-glow)"/>'+
+    '<circle cx="32" cy="28" r="22.5" fill="'+c.rim+'" stroke="#080e15" stroke-width=".9"/>'+
+    '<circle cx="32" cy="28" r="20.4" fill="url(#'+id+'-body)" stroke="'+c.edge+'" stroke-width=".65"/>'+
+    '<g class="led-off"><circle cx="32" cy="28" r="19.3" fill="url(#'+id+'-body)"/>'+
+    '<path d="M23 41V30l5-5 7 1 3 5v11M35 26l5-7" stroke="'+c.dark+'" stroke-width="2.5" stroke-linejoin="round" opacity=".43" fill="none"/>'+
+    '<path d="M25 38V30l5-3h5" stroke="#d8dcc9" stroke-width="1.4" opacity=".22" fill="none"/>'+
+    '<rect x="29.5" y="25" width="5" height="4" rx="1" fill="'+c.dark+'" opacity=".58"/></g>'+
+    '<g class="led-on"><circle cx="32" cy="28" r="20.3" fill="url(#'+id+'-lit)" stroke="'+c.lit+'" stroke-width="1.3"/>'+
+    '<ellipse cx="29" cy="25" rx="10.5" ry="9.5" fill="'+c.core+'" opacity=".22"/></g>'+
+    '<path d="M15 30a17 17 0 0 1 15-19" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".2"/>'+
+    '<ellipse cx="25" cy="17.5" rx="9" ry="4.5" transform="rotate(-28 25 17.5)" fill="url(#'+id+'-reflection)"/>'+
+    '<path d="M37 45q8-2 12-10" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".22"/>'+
+    '<circle class="led-unknown" cx="32" cy="28" r="25" fill="none" stroke="#a1b4ca" stroke-width="1.15" stroke-dasharray="3 3"/>'+
+    '<circle class="led-pending" cx="32" cy="28" r="25" fill="none" stroke="#f4bd50" stroke-width="2"/>'+
+    '<text class="led-number" x="32" y="62" text-anchor="middle">'+n+'</text></svg>';
+}
+for(let i=0;i<24;i++){
+  let b=document.createElement("button");b.type="button";
+  b.innerHTML=ledSvg("out",i)+'<span class="bit-value" aria-hidden="true">—</span>';
+  b.onclick=()=>{if(!connected||desired===null||program||outSyncPending)return;setOutputs(desired.slice(0,i)+(desired[i]==="1"?"0":"1")+desired.slice(i+1));};
+  $("outputs").append(b);outputs.push(b);
+}
+for(let i=0;i<16;i++){
+  let d=document.createElement("div");d.className="led unknown";d.setAttribute("role","img");
+  d.innerHTML=ledSvg("in",i);$("inputs").append(d);leds.push(d);
+}
 for(const model of ["P12","P7","P6","P2"]){let b=document.createElement("button");b.textContent=model;b.dataset.link="";b.onclick=()=>{if(confirm("Selecionar placa "+model+"?"))queue("MODEL:"+model);};$("models").append(b);}
 function clearHardware(){confirmed=null;desired=null;writePending=false;outSyncPending=false;inputs=null;readTimes=[];lastIn=0;connectAt=0;readSamples=[];$("rate").textContent="— Hz";$("ack").textContent="ACK —";$("modelValue").textContent="—";for(const k of ["voltage","current","power"])$(k).textContent="—";drawChart();}
 function setOutputs(bits){if(!Protocol.validBits(bits,24))return;desired=bits;writePending=true;refresh();schedule(0);}

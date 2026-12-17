@@ -23,6 +23,8 @@ Registro cumulativo de problemas, evidências, decisões, correções e validaç
 
 | S07 | Lab 1.0.4 / UI 0.5.1 | Indicadores I/O e sincronização automática inicial | Lentes redondas vermelhas nas saídas confirmadas e verdes nas entradas válidas; estado desconhecido apagado/tracejado e alteração pendente em âmbar. Consultar IN? seguido de OUT? em nova conexão, sem escrita automática. Migração única ativa OUT? por padrão; ajuste permite desativar. | Implementado; validação automatizada e bancada a confirmar. Se OUT? ficar completamente sem resposta, o transporte 1.0.4 pode desconectar por timeout; desativar consulta em Ajustes se necessário. |
 
+| S08 | Lab 1.0.4 / UI 0.5.2 | Aparência próxima dos LEDs físicos da placa e posição dos bancos | SVGs autocontidos com resina colorida também em OFF, flange, eletrodos, reflexos e halo somente em ON confirmado. Entradas verdes em cima, saídas vermelhas clicáveis embaixo; paginação apenas em altura extremamente reduzida. Manter sincronização e transporte da versão anterior. | Implementado; testes automatizados e validação visual/física a confirmar. |
+
 ## Regras para preservar as soluções
 
 - Não substituir a seleção USB nativa por dependência exclusiva da WebView.

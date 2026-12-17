@@ -24,6 +24,14 @@ try{
    }
   }
   await page.locator('[data-page="manual"]').click();
+  assert.equal(await page.locator('#inputs svg.lens').count(),16);
+  assert.equal(await page.locator('#outputs button svg.lens').count(),24);
+  assert.equal(await page.locator('#inputs button').count(),0);
+  assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('#manual svg defs [id]')].map(x=>x.id)).size),160);
+  if(height>=351){
+    const boxes=await page.evaluate(()=>({input:document.querySelector('.in-card').getBoundingClientRect().bottom,output:document.querySelector('.out-card').getBoundingClientRect().top}));
+    assert.ok(boxes.input<=boxes.output,JSON.stringify({width,height,boxes}));
+  }
   // Nas dimensões reduzidas, testar as duas subpáginas e a geometria das lentes.
   for(const part of ['out','in']){
    const tab=page.locator('[data-manual-part="'+part+'"]');
@@ -49,14 +57,17 @@ try{
    }};
  });
  await page.goto('file://'+process.cwd()+'/lab/index.html');
- const connect=()=>page.evaluate(()=>LabHost.state({connected:true,opening:false,nativeUsb:true,nativeVersion:'1.0.4',baud:115200,ending:'LF',version:'0.5.1',message:'USB conectado',sha:'abc'}));
- const disconnect=()=>page.evaluate(()=>LabHost.state({connected:false,opening:false,message:'USB desconectado',version:'0.5.1',sha:'abc'}));
+ const connect=()=>page.evaluate(()=>LabHost.state({connected:true,opening:false,nativeUsb:true,nativeVersion:'1.0.4',baud:115200,ending:'LF',version:'0.5.2',message:'USB conectado',sha:'abc'}));
+ const disconnect=()=>page.evaluate(()=>LabHost.state({connected:false,opening:false,message:'USB desconectado',version:'0.5.2',sha:'abc'}));
  await connect();
  await page.waitForFunction(()=>document.querySelectorAll('#outputs button.on').length===2&&document.querySelectorAll('#inputs .active').length===2);
  assert.deepEqual(await page.evaluate(()=>commands.slice(0,2)),['IN?','OUT?']);
  assert.equal(await page.evaluate(()=>commands.some(c=>c.startsWith('OUT:'))),false);
  assert.equal(await page.locator('#outputs button.unknown').count(),0);
  assert.equal(await page.locator('#outputs button.on').count(),2);
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('#outputs button.on .led-glow')).opacity==='1'&&getComputedStyle(document.querySelector('#inputs .active .led-glow')).opacity==='1');
+ assert.equal(await page.locator('#outputs button:not(.on) .led-glow').first().evaluate(x=>getComputedStyle(x).opacity),'0');
+ assert.equal(await page.locator('#inputs .led:not(.active) .led-glow').first().evaluate(x=>getComputedStyle(x).opacity),'0');
  await page.evaluate(()=>window.holdWrite=true);
  await page.locator('#outputs button').nth(1).click();
  await page.waitForFunction(()=>typeof window.releaseWrite==='function');
