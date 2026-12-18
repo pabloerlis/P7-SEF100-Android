@@ -49,3 +49,27 @@ assert.equal(A.ack(['ACKn=LOW']),'LOW');
 assert.equal(A.model(['MODEL=P2','P7']),null);
 assert.equal(A.model(['MODEL:P12']),'P12');
 console.log('Plano de autoteste, polaridade e mapeamento físico: OK');
+
+vm.runInContext('this.B=TestBoard;',ctx);
+const B=ctx.B,boardSteps=A.plan('full'),board=B.create('full',boardSteps);
+assert.equal(board.loopTotal,50);assert.equal(board.ackTotal,5);
+B.ackStart(board,'Inicial');B.ackResult(board,'LOW');
+for(const [i,step] of boardSteps.entries()){
+ B.begin(board,step,i);
+ if(step.kind==='model'){B.ackStart(board,step.model);B.ackResult(board,'LOW');}
+ if(step.kind==='loop'){const ex=A.expected(step.bits,'direct');B.loop(board,step,ex,ex,[],null);}
+ B.end(board,step,i+1);
+}
+B.finish(board,'Concluído','','OUT=24 zeros confirmado',10,false);
+assert.ok(Object.values(board.cards).every(c=>c.status==='pass'));
+assert.ok(board.outputs.every(x=>x.status==='api'));
+assert.ok(board.inputs.every(x=>B.inputStatus(board,x)==='pass'));
+const part=B.create('inputs',A.plan('inputs')),first=A.plan('inputs')[0];
+B.begin(part,first,0);const ex=A.expected(first.bits,'direct'),actual='1'+ex.slice(1);
+B.loop(part,first,ex,actual,A.differences(ex,actual),'P7');B.end(part,first,1);
+B.finish(part,'Parado pelo operador','','Não confirmado',1,true);
+assert.equal(B.inputStatus(part,part.inputs[15]),'fail');
+assert.equal(B.inputStatus(part,part.inputs[0]),'interrupted');
+const ackBoard=B.create('ack',A.plan('ack'));B.ackStart(ackBoard,'Atual');B.ackResult(ackBoard,'HIGH');
+assert.equal(ackBoard.cards.ack.status,'fail');
+console.log('Kanban: aprovação, API, divergência e interrupção sem falsos positivos: OK');

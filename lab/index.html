@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="sef100-lab-bridge" content="1">
-<meta name="sef100-lab-version" content="0.5.8">
+<meta name="sef100-lab-version" content="0.5.9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SEF100 Lab</title>
 <style>
@@ -139,6 +139,37 @@ button.primary,nav button.active,.subnav button.active{color:var(--accent-ink,#f
 #auto-test .field-grid{grid-template-columns:repeat(2,minmax(0,1fr));flex:none}
 #autotestReport{flex:1;min-height:0;margin:0;padding:5px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:7px;background:var(--log-bg,#08111b);color:var(--log-ink,#a3e7bb);font:11px/1.35 ui-monospace,monospace}
 #auto-test .test-row button{min-height:26px}
+/* Kanban: estados semânticos independentes do tema; não afeta os LEDs físicos. */
+#auto-test #autotestProgress{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#auto-test .report-tools{display:flex;gap:4px;align-items:center;flex:none}
+#auto-test .report-tools button{flex:1;min-height:26px;padding:3px;font-size:11px}
+#auto-test .report-tools button.active{background:var(--accent);color:var(--accent-ink,#fff)}
+#kanban{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px;display:flex;flex-direction:column;gap:6px;--k-pass:#50D990;--k-fail:#FF8590;--k-run:#F4C56B;--k-wait:#A1B4CA;--k-api:#60A5FA}
+body[data-theme="light"] #kanban,body[data-theme="solarized-light"] #kanban{--k-pass:#17683D;--k-fail:#A52B3C;--k-run:#805400;--k-wait:#52646B;--k-api:#1768A5}
+#kanban [data-status="pass"]{--k:var(--k-pass)}
+#kanban [data-status="fail"]{--k:var(--k-fail)}
+#kanban [data-status="running"]{--k:var(--k-run)}
+#kanban [data-status="waiting"],#kanban [data-status="interrupted"]{--k:var(--k-wait)}
+#kanban [data-status="api"]{--k:var(--k-api)}
+#kanbanSummary{padding:7px;background:var(--raised);border-radius:7px;border-left:3px solid var(--k,var(--sub));font-size:12px;font-weight:700;color:var(--k,var(--ink));overflow-wrap:anywhere}
+#kanbanProgress{height:5px;width:100%;flex:none;appearance:none;border:0;border-radius:5px;background:var(--line);overflow:hidden}
+#kanbanProgress::-webkit-progress-bar{background:var(--line)}
+#kanbanProgress::-webkit-progress-value{background:var(--accent)}
+#kanbanColumns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:start}
+@media(orientation:landscape) and (min-width:600px){#kanbanColumns{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#kanban .k-column{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:5px;display:flex;flex-direction:column;gap:4px}
+#kanban .k-column h3{font-size:11px;color:var(--k);margin:0;border-bottom:2px solid var(--k);padding-bottom:4px}
+#kanban .k-column button{display:block;text-align:left;min-height:0;padding:5px;background:var(--raised);border-left:3px solid var(--k);width:100%;font-size:11px;overflow-wrap:anywhere}
+#kanban button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px}
+#kanban .k-column button small{display:block;white-space:normal;color:var(--sub);margin-top:3px;font-weight:400}
+#kanban .k-group{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px;display:flex;flex-direction:column;gap:4px}
+#kanban .k-group h3{font-size:12px;margin:0}
+#kanban .k-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+#kanban .k-grid button{color:var(--k);border:1px solid var(--k);background:var(--raised);min-height:30px;padding:2px;font-size:11px;line-height:1.1}
+#kanban .k-grid button span{display:block;font-size:10px}
+#kanbanDetail{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:var(--ink);margin:0}
+#kanbanLegend{font-size:10px;color:var(--sub);line-height:1.3}
+@media(max-height:300px){#auto-test .report-tools button{min-height:23px}#auto-test .field-grid label{font-size:10px}#auto-test .field-grid input,#auto-test .field-grid select{padding:3px}}
 </style>
 </head>
 <body>
@@ -163,8 +194,18 @@ button.primary,nav button.active,.subnav button.active{color:var(--accent-ink,#f
 <div id="auto-test" class="panel" hidden>
 <div class="test-row"><label for="autotestMode">Teste</label><select id="autotestMode" aria-label="Tipo de autoteste"><option value="full">Completo</option><option value="models">Modelos (com ACK)</option><option value="ack">ACK atual (leitura)</option><option value="inputs">Entradas 01–16</option><option value="outputs">Saídas 24–17</option></select></div>
 <div class="field-grid"><label>Estabilização (ms)<input id="autotestDelay" type="number" min="25" max="2000" value="100"></label><label>Polaridade<select id="autotestPolarity"><option value="direct">Direta (IN = OUT)</option><option value="inverted">Invertida (IN = ¬OUT)</option></select></label></div>
-<div class="test-row"><span id="autotestProgress" class="muted rate">Pronto · bancada isolada</span><button id="copyAutotest" disabled style="margin-left:auto">Copiar relatório</button></div>
-<pre id="autotestReport" tabindex="0" aria-label="Relatório do autoteste">OUT 40→IN 16 … OUT 25→IN 01. OUT 24–17: confirmação da API, sem retorno físico.</pre>
+<div class="test-row"><span id="autotestProgress" class="muted rate">Pronto · bancada isolada</span></div>
+<div class="report-tools"><button id="showKanban" class="active" aria-pressed="true">Kanban</button><button id="showTechnical" aria-pressed="false">Relatório técnico</button><button id="copyAutotest" disabled>Copiar</button></div>
+<div id="kanban" aria-label="Painel Kanban de diagnóstico" tabindex="0">
+<div id="kanbanSummary" data-status="waiting">Aguardando autoteste</div>
+<progress id="kanbanProgress" max="1" value="0" aria-label="Progresso do autoteste"></progress>
+<div id="kanbanColumns"></div>
+<div id="kanbanInputs" class="k-group" hidden><h3>Entradas · OUT 25–40 → IN 01–16</h3><div id="kanbanInputGrid" class="k-grid"></div></div>
+<div id="kanbanOutputs" class="k-group" hidden><h3 id="kanbanOutputTitle">Saídas · confirmação da API</h3><div id="kanbanOutputGrid" class="k-grid"></div><p class="hint">Sem retorno físico: azul não significa aprovação elétrica.</p></div>
+<div id="kanbanDetails" class="k-group" hidden><h3 id="kanbanDetailTitle">Detalhes</h3><pre id="kanbanDetail"></pre></div>
+<p id="kanbanLegend">✓ Aprovado · × Falha · … Executando · — Pendente/interrompido · API Confirmação serial</p>
+</div>
+<pre id="autotestReport" hidden tabindex="0" aria-label="Relatório do autoteste">OUT 40→IN 16 … OUT 25→IN 01. OUT 24–17: confirmação da API, sem retorno físico.</pre>
 </div>
 <div class="row"><button id="runProgram" class="primary" data-link>Executar</button><button id="stopProgram" class="danger" disabled>Parar</button></div><p id="programStatus" class="muted">Nenhum programa em execução.</p></div>
 </section>
@@ -173,7 +214,7 @@ button.primary,nav button.active,.subnav button.active{color:var(--accent-ink,#f
 <div class="subnav"><button data-settings-part="comm" class="active">Serial</button><button data-settings-part="api">API</button><button data-settings-part="about">Lab</button></div>
 <div class="card"><div id="settings-comm" class="panel"><h2>Comunicação</h2><p id="nativeHint" class="hint" hidden>Baud e terminador definidos na conexão nativa.</p><div class="field-grid"><label>Baud rate<input id="baud" type="number" min="300" max="2000000" placeholder="—"></label><label>Terminador<select id="ending"><option>LF</option><option>CRLF</option><option>CR</option></select></label><label>Timeout (ms)<input id="timeout" type="number" min="50" max="60000" value="1000"></label><label>IN? (ms)<input id="interval" type="number" min="25" max="250" value="100"></label></div><label><input id="syncOnConnect" type="checkbox" checked> Sincronizar saídas ao conectar</label><p class="hint short-hide">Ativo por padrão. Se OUT? não responder e a USB cair, desative esta opção e salve antes de reconectar.</p></div>
 <div id="settings-api" class="panel" hidden><h2>Comandos auxiliares</h2><label>ACK<input id="ackCommand" value="ACK?"></label><label>Consumo<input id="measureCommand" value="CURRENT?"></label><p class="hint short-hide">Sintaxe auxiliar configurável. IN? e OUT: preservados.</p></div>
-<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.8</b></p><p id="sha" class="muted"></p><div class="row theme-row"><label for="theme">Tema</label><select id="theme" aria-label="Tema da interface"><option value="system">Sistema (Android)</option><option value="light">Claro</option><option value="dark">Escuro</option><option value="dracula">Dracula</option><option value="nord">Nord</option><option value="industrial">Industrial</option><option value="amoled">AMOLED</option><option value="solarized-light">Solarized Light</option><option value="cyberpunk">Cyberpunk</option></select></div><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
+<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.9</b></p><p id="sha" class="muted"></p><div class="row theme-row"><label for="theme">Tema</label><select id="theme" aria-label="Tema da interface"><option value="system">Sistema (Android)</option><option value="light">Claro</option><option value="dark">Escuro</option><option value="dracula">Dracula</option><option value="nord">Nord</option><option value="industrial">Industrial</option><option value="amoled">AMOLED</option><option value="solarized-light">Solarized Light</option><option value="cyberpunk">Cyberpunk</option></select></div><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
 <button id="saveSettings" class="full primary">Salvar ajustes</button></div></section>
 </main>
 <script id="protocol">
@@ -231,6 +272,67 @@ const AutoTest={
     }
     return steps;
   }
+};
+
+// Modelo de apresentação: somente observa resultados reais; não executa comandos.
+const TestBoard={
+  create(mode,steps){
+    const cards={},groups=[],inputs=Array.from({length:16},(_,i)=>({n:i+1,seen:0,bad:0,details:[]}));
+    let group=null;
+    const add=(id,title,total)=>{cards[id]={id,title,total,done:0,bad:0,details:[],status:"waiting",patterns:0,passed:0};};
+    const ackTotal=mode==="ack"?1:1+steps.filter(x=>x.kind==="model").length;
+    add("ack","ACK",ackTotal);
+    for(const step of steps){
+      if(step.kind==="model"){group=step.model;add(group,"Modelo "+group,6);}
+      else if(step.kind==="loop"&&!group){group="inputs";if(!cards[group])add(group,"Entradas 01–16",steps.filter(x=>x.kind==="loop").length-steps.filter(x=>x.kind==="model").length*4+1);}
+      else if(step.kind==="output"){group="outputs";}
+      else if(step.kind==="ack")group="ack";
+      groups.push(group);
+      if(step.kind==="zero")group=null;
+    }
+    return {mode,cards,groups,inputs,outputs:Array.from({length:8},(_,i)=>({n:i+17,status:"waiting",details:[]})),loopTotal:steps.filter(x=>x.kind==="loop").length,loopDone:0,ackTotal,ackActive:false,ackRows:[],active:null,activeOutput:null,total:steps.length,done:0,finished:false,selected:null,outcome:"Preparando",final:"",duration:0};
+  },
+  begin(v,step,index){
+    v.active=v.groups[index];v.activeOutput=null;
+    const c=v.cards[v.active];if(c&&c.id!=="ack"&&c.status!=="fail")c.status="running";
+    if(step.kind==="output"){v.activeOutput=40-step.bits.indexOf("1");v.outputs[v.activeOutput-17].status="running";}
+    v.outcome=step.label;
+  },
+  ackStart(v,label){
+    v.ackActive=true;v.ackRows.push({label,value:"Em consulta"});
+    if(v.cards.ack.status!=="fail")v.cards.ack.status="running";
+  },
+  ackResult(v,value){
+    const c=v.cards.ack,r=v.ackRows[v.ackRows.length-1];
+    if(r)r.value=value||"Resposta inválida";
+    v.ackActive=false;c.done++;if(value!=="LOW")c.bad++;
+    c.status=c.bad?"fail":c.done===c.total?"pass":"waiting";
+    c.details=v.ackRows.map(x=>x.label+": "+x.value);
+  },
+  loop(v,step,expected,actual,diff,model){
+    v.loopDone++;
+    const c=v.cards[v.active],detailed=step.label+" · "+(diff.length?"FALHA":"OK")+"\nOUT="+step.bits+"\nIN esperado="+expected+"\nIN recebido="+actual;
+    if(c){c.patterns++;if(diff.length){c.bad++;c.status="fail";}else c.passed++;c.details.push(detailed);}
+    for(const ch of v.inputs){const i=16-ch.n;ch.seen++;if(expected[i]!==actual[i]){ch.bad++;ch.details.push((model||"Modelo atual")+" · "+step.label+"\nOUT "+(ch.n+24)+" → IN "+ch.n+": esperado "+expected[i]+", recebido "+actual[i]);}}
+  },
+  end(v,step,done){
+    const c=v.cards[v.active];
+    if(c&&c.id!=="ack"){c.done++;if(step.kind==="model")c.details.push("MODEL? confirmou "+step.model+"; ACK=LOW");if(step.kind==="zero")c.details.push("OUT=24 zeros confirmado pela API.");c.status=c.bad?"fail":c.done===c.total?"pass":"running";}
+    if(step.kind==="output"){const o=v.outputs[v.activeOutput-17];o.status="api";o.details.push("OUT="+step.bits+" confirmado pela API; sem retorno físico.");}
+    v.done=done;v.active=null;v.activeOutput=null;
+  },
+  finish(v,outcome,detail,zeroStatus,duration,interrupted){
+    v.finished=true;v.outcome=outcome;v.final=zeroStatus;v.duration=duration;
+    if(v.ackActive){const c=v.cards.ack,r=v.ackRows[v.ackRows.length-1];if(r)r.value=interrupted?"Interrompido":detail||"Falha de consulta";c.details=v.ackRows.map(x=>x.label+": "+x.value);c.status=interrupted?(c.bad?"fail":"interrupted"):"fail";v.ackActive=false;}
+    const c=v.cards[v.active];
+    if(c&&c.id!=="ack"&&c.status!=="pass"){if(detail)c.details.push(detail);if(!interrupted&&detail)c.status="fail";else if(c.status!=="fail")c.status="interrupted";}
+    if(v.activeOutput!==null){const o=v.outputs[v.activeOutput-17];if(o.status!=="api"){o.status=interrupted?"interrupted":detail?"fail":"interrupted";if(detail)o.details.push(detail);}}
+    for(const item of Object.values(v.cards)){if(item.status==="running"||item.done>0&&item.status==="waiting")item.status=item.bad?"fail":"interrupted";}
+    v.active=null;v.activeOutput=null;
+  },
+  inputStatus(v,ch){return ch.bad?"fail":v.loopTotal&&ch.seen===v.loopTotal?"pass":v.finished&&ch.seen?"interrupted":!v.finished&&v.loopDone>0?"running":"waiting";},
+  column(status){return status==="interrupted"?"waiting":status;},
+  symbol(status){return ({pass:"✓",fail:"×",running:"…",waiting:"—",interrupted:"—",api:"API"})[status]||"—";}
 };
 </script>
 <script id="application">
@@ -501,6 +603,73 @@ $("pingProgram").onclick=()=>{$("program").value="PING | PONG\nWAIT 250\nPING | 
 $("saveProgram").onclick=()=>{try{Protocol.parse($("program").value);store("program",$("program").value);$("programStatus").textContent="Programa salvo.";}catch(e){$("programStatus").textContent=e.message;}};
 $("validateProgram").onclick=()=>{try{$("programStatus").textContent=Protocol.parse($("program").value).length+" etapas válidas.";}catch(e){$("programStatus").textContent=e.message;}};
 
+
+// Renderização independente do transporte. Se a apresentação falhar, o relatório técnico permanece disponível.
+let lastTestBoard=null;
+function boardEvent(t,event,...args){
+  try{if(!t.board)return;TestBoard[event](t.board,...args);renderTestBoard(t.board);}
+  catch(e){console.error("Kanban:",e);}
+}
+function reportView(technical){
+  $("kanban").hidden=technical;$("autotestReport").hidden=!technical;
+  for(const [id,active] of [["showKanban",!technical],["showTechnical",technical]]){
+    $(id).classList.toggle("active",active);$(id).setAttribute("aria-pressed",String(active));
+  }
+}
+$("showKanban").onclick=()=>reportView(false);
+$("showTechnical").onclick=()=>reportView(true);
+function boardElement(tag,text,status){
+  const el=document.createElement(tag);if(text!==null)el.textContent=text;if(status)el.dataset.status=status;return el;
+}
+function boardDetail(v){
+  const id=v.selected;let title="",lines=[];
+  if(id?.startsWith("in:")){
+    const ch=v.inputs[Number(id.slice(3))-1];title="IN "+String(ch.n).padStart(2,"0")+" ↔ OUT "+(ch.n+24);
+    lines=[ch.seen+"/"+v.loopTotal+" padrões lidos · "+ch.bad+" divergências",...ch.details];
+    if(!ch.bad&&ch.seen===v.loopTotal)lines.push("Todos os padrões previstos coincidiram.");
+  }else if(id?.startsWith("out:")){
+    const o=v.outputs[Number(id.slice(4))-17];title="OUT "+o.n;lines=[...o.details,"Sem validação elétrica independente."];
+  }else if(v.cards[id]){const c=v.cards[id];title=c.title;lines=[...c.details];}
+  $("kanbanDetails").hidden=!title;$("kanbanDetailTitle").textContent=title;
+  $("kanbanDetail").textContent=lines.join("\n\n")||"Ainda sem resultados.";
+}
+function boardSelect(v,id){v.selected=id;renderTestBoard(v);$("kanbanDetails").scrollIntoView({block:"nearest"});}
+function renderTestBoard(v){
+  const summary=$("kanbanSummary"),progress=$("kanbanProgress"),columns=$("kanbanColumns");
+  summary.dataset.status=!v.finished?"running":v.outcome==="Concluído"?"pass":v.outcome==="Concluído com falhas"?"fail":v.outcome==="Parado pelo operador"?"interrupted":"fail";
+  const apiOnly=v.mode==="outputs"&&v.outcome==="Concluído";
+  if(apiOnly)summary.dataset.status="api";
+  const title=apiOnly?"Concluído · somente API":v.outcome;
+  summary.textContent=title+" · "+v.done+"/"+v.total+(v.finished?" etapas · "+v.duration.toFixed(1)+" s"+(v.mode==="ack"?"":" · "+v.final):" etapas");
+  progress.max=v.total||1;progress.value=v.done;
+  columns.replaceChildren();
+  for(const [status,label] of [["waiting","Pendentes"],["running","Em execução"],["pass","Aprovados"],["fail","Reprovados"]]){
+    const cards=Object.values(v.cards).filter(c=>TestBoard.column(c.status)===status);
+    const col=boardElement("div",null,status);col.className="k-column";
+    col.append(boardElement("h3",label+" · "+cards.length));
+    for(const c of cards){
+      const b=boardElement("button",TestBoard.symbol(c.status)+" "+c.title,c.status);
+      b.type="button";b.dataset.card=c.id;b.setAttribute("aria-pressed",String(v.selected===c.id));b.onclick=()=>boardSelect(v,c.id);
+      const note=c.id==="ack"?c.done+"/"+c.total+" consultas · "+c.bad+" falhas":c.passed+"/"+(c.id==="inputs"?c.total-1:4)+" padrões OK";
+      b.append(boardElement("small",note+(c.status==="interrupted"?" · Interrompido":"")));col.append(b);
+    }
+    if(!cards.length)col.append(boardElement("small","—"));
+    columns.append(col);
+  }
+  function tile(parent,id,n,status,label){
+    const b=boardElement("button",String(n).padStart(2,"0"),status);b.type="button";b.dataset.channel=id;b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",String(v.selected===id));
+    b.append(boardElement("span",TestBoard.symbol(status)));b.onclick=()=>boardSelect(v,id);parent.append(b);
+  }
+  $("kanbanInputs").hidden=!v.loopTotal;
+  const ig=$("kanbanInputGrid");ig.replaceChildren();
+  if(v.loopTotal)for(const ch of v.inputs){const status=TestBoard.inputStatus(v,ch);tile(ig,"in:"+ch.n,ch.n,status,"Entrada "+ch.n+" · "+ch.seen+"/"+v.loopTotal+" padrões · "+ch.bad+" divergências");}
+  $("kanbanOutputs").hidden=!(v.mode==="full"||v.mode==="outputs");
+  const og=$("kanbanOutputGrid");og.replaceChildren();
+  if(!$("kanbanOutputs").hidden){$("kanbanOutputTitle").textContent="Saídas · "+v.outputs.filter(o=>o.status==="api").length+"/8 confirmadas pela API";
+    for(const o of v.outputs)tile(og,"out:"+o.n,o.n,o.status,"Saída "+o.n+" · "+(o.status==="api"?"API confirmada":o.status));}
+  boardDetail(v);
+}
+
 // Execução exclusiva: reutiliza transport/transact, sem inserir OUT? implícito em MODEL.
 const AUTO_STOP=Symbol("autotest-stop");
 const autoSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -530,7 +699,9 @@ async function autoModelRead(t){
   t.model=model;return model;
 }
 async function autoAckRead(t,requireLow=true){
+  boardEvent(t,"ackStart",(t.board?.ackRows.length===0&&t.mode!=="ack"?"Inicial · ":"")+(t.model??"Atual"));
   const value=AutoTest.ack(await autoRead(t,t.ackCommand));
+  boardEvent(t,"ackResult",value);
   $("ack").textContent=value?"ACK "+value:"ACK —";
   if(!value)throw Error("ACK sem LOW/HIGH único válido");
   autoReport(t,(value==="LOW"?"OK ":"FALHA ")+(t.model??"Atual")+" · ACK="+value);
@@ -569,6 +740,7 @@ async function autoLoop(t,step){
   const expected=AutoTest.expected(step.bits,t.polarity),actual=inputs;
   if(actual===null)throw Error("IN sem vetor válido");
   const diff=AutoTest.differences(expected,actual);
+  boardEvent(t,"loop",step,expected,actual,diff,t.model);
   if(diff.length){
     t.failures++;for(const d of diff)t.channels.add(d.input);
     autoReport(t,"FALHA "+step.label+"\n  OUT="+step.bits+"\n  IN esperado="+expected+"\n  IN recebido="+actual+"\n  "+diff.map(d=>"OUT "+d.output+" → IN "+d.input+" ("+d.expected+"→"+d.actual+")").join(", "));
@@ -588,6 +760,7 @@ async function runAutotest(){
   if(!confirm(warning))return;
   const t={token:session,mode,steps,delay,polarity,ackCommand,stop:false,report:[],failures:0,channels:new Set(),canWrite:false,lastZero:false,model:null,modelFailures:0,done:0,apiOutputs:0,start:now()};
   autotest=t;let ownsFlight=false,outcome="Interrompido",detail="",zeroStatus="Não solicitado";
+  try{t.board=TestBoard.create(mode,steps);lastTestBoard=t.board;reportView(false);renderTestBoard(t.board);}catch(e){console.error("Kanban:",e);}
   autoReport(t,"SEF100 · AUTOTESTE "+new Date().toLocaleString()+"\nModo: "+mode+" · estabilização: "+delay+" ms · polaridade: "+polarity);
   refresh();autoProgress(t,0,"Preparando");
   try{
@@ -604,6 +777,7 @@ async function runAutotest(){
     }
     for(const step of steps){
       autoCheck(t);autoProgress(t,t.done,step.label);
+      boardEvent(t,"begin",step,t.done);
       if(step.kind==="model")await autoSelectModel(t,step.model);
       else if(step.kind==="ack")await autoAckRead(t,false);
       else if(step.kind==="loop")await autoLoop(t,step);
@@ -615,7 +789,7 @@ async function runAutotest(){
         autoReport(t,"OK "+step.label+" · OUT=24 zeros");
         if(step.endModel)autoReport(t,"MODELO "+step.endModel+": "+(t.failures===t.modelFailures?"APROVADO NO LOOPBACK":"FALHA NO LOOPBACK"));
       }
-      t.done++;autoProgress(t,t.done,step.label);
+      t.done++;boardEvent(t,"end",step,t.done);autoProgress(t,t.done,step.label);
     }
     autoCheck(t);
     outcome=t.failures?"Concluído com falhas":"Concluído";
@@ -642,6 +816,7 @@ async function runAutotest(){
     if(mode!=="ack")autoReport(t,"Finalização: "+zeroStatus+". Não comprova desenergização física.");
     autoReport(t,"Duração: "+((now()-t.start)/1000).toFixed(1)+" s");
     if(detail)autoReport(t,"Motivo: "+detail);
+    boardEvent(t,"finish",outcome,detail,zeroStatus,(now()-t.start)/1000,outcome==="Parado pelo operador"||!connected||session!==t.token);
     $("autotestProgress").textContent=t.done+"/"+steps.length+" · "+outcome;
     $("programStatus").textContent=outcome+(detail?" · "+detail:"");
     if(ownsFlight)inFlight=false;
@@ -654,7 +829,7 @@ async function runAutotest(){
 $("copyAutotest").onclick=()=>{
   const report=$("autotestReport");
   if(host&&typeof host.copyLog==="function"){host.copyLog(report.textContent);setStatus("Relatório copiado.");}
-  else{const range=document.createRange();range.selectNodeContents(report);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
+  else{reportView(true);const range=document.createRange();range.selectNodeContents(report);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
 };
 $("runProgram").onclick=()=>{if(!$("auto-test").hidden){runAutotest();return;}try{if(!connected||program||autotest||writePending||outSyncPending)return;let steps=Protocol.parse($("program").value),count=numeric("reps",1,1000);if(!confirm("Executar "+steps.length+" etapas × "+count+"? Use somente em bancada isolada."))return;program={steps,count,rep:1,index:0,waitUntil:now(),epoch:++programEpoch};$("programStatus").textContent="Em execução…";refresh();schedule(0);}catch(e){$("programStatus").textContent=e.message;}};
 $("stopProgram").onclick=()=>{if(autotest){autotest.stop=true;$("programStatus").textContent="Parada solicitada; aguardando transação atual.";refresh();return;}program=null;programEpoch++;$("programStatus").textContent="Parada solicitada; a transação em curso pode terminar. Confira saídas.";refresh();schedule(0);};

@@ -160,6 +160,15 @@ try{
  assert.match(await autoPage.locator('#autotestReport').textContent(),/MODELO P2: APROVADO NO LOOPBACK/);
  assert.match(await autoPage.locator('#autotestReport').textContent(),/MODELO P12: APROVADO NO LOOPBACK/);
  assert.match(await autoPage.locator('#autotestReport').textContent(),/8\/8 confirmações da API/);
+
+ assert.equal(await autoPage.locator('#kanban [data-card][data-status="pass"]').count(),6);
+ assert.equal(await autoPage.locator('#kanbanInputGrid [data-status="pass"]').count(),16);
+ assert.equal(await autoPage.locator('#kanbanOutputGrid [data-status="api"]').count(),8);
+ assert.equal(await autoPage.locator('#kanbanSummary').getAttribute('data-status'),'pass');
+ await autoPage.locator('#kanbanInputGrid [data-channel="in:1"]').click();
+ assert.match(await autoPage.locator('#kanbanDetail').textContent(),/50\/50 padrões/);
+ await autoPage.locator('#showTechnical').click();assert.ok(await autoPage.locator('#autotestReport').isVisible());
+ await autoPage.locator('#showKanban').click();assert.ok(await autoPage.locator('#kanban').isVisible());
  assert.equal(await autoPage.evaluate(()=>autoBits),'0'.repeat(24));
  assert.deepEqual(await autoPage.evaluate(()=>autoCommands.filter(x=>x.startsWith('MODEL:'))),['MODEL:P2','MODEL:P6','MODEL:P7','MODEL:P12']);
  await autoPage.evaluate(()=>{window.autoFault=true;});
@@ -167,11 +176,20 @@ try{
  await autoPage.locator('#runProgram').click();
  await autoPage.waitForFunction(()=>document.querySelector('#autotestProgress').textContent.includes('35/35 · Concluído com falhas'),null,{timeout:30000});
  assert.match(await autoPage.locator('#autotestReport').textContent(),/Entradas com divergência: 16/);
+
+ assert.equal(await autoPage.locator('#kanbanInputGrid [data-status="fail"]').count(),1);
+ assert.equal(await autoPage.locator('#kanbanInputGrid [data-status="pass"]').count(),15);
+ assert.equal(await autoPage.locator('#kanban [data-card="inputs"]').getAttribute('data-status'),'fail');
+ await autoPage.locator('#kanbanInputGrid [data-channel="in:16"]').click();
+ assert.match(await autoPage.locator('#kanbanDetail').textContent(),/OUT 40 → IN 16/);
  assert.equal(await autoPage.evaluate(()=>autoBits),'0'.repeat(24));
  await autoPage.evaluate(()=>{window.autoFault=false;window.autoAck='HIGH';window.autoCommands=[];});
  await autoPage.locator('#autotestMode').selectOption('ack');
  await autoPage.locator('#runProgram').click();
  await autoPage.waitForFunction(()=>document.querySelector('#autotestProgress').textContent.includes('1/1 · Concluído com falhas'));
+
+ assert.equal(await autoPage.locator('#kanban [data-card="ack"]').getAttribute('data-status'),'fail');
+ assert.equal(await autoPage.locator('#kanbanSummary').getAttribute('data-status'),'fail');
  assert.equal(await autoPage.evaluate(()=>autoCommands.some(x=>x.startsWith('OUT:')||x.startsWith('MODEL:'))),false);
  await autoPage.evaluate(()=>{window.autoAck='LOW';window.autoHold=true;window.autoCommands=[];});
  await autoPage.locator('#autotestMode').selectOption('outputs');
@@ -180,6 +198,10 @@ try{
  await autoPage.locator('#stopProgram').click();
  await autoPage.evaluate(()=>{window.autoHold=false;autoRelease();});
  await autoPage.waitForFunction(()=>document.querySelector('#autotestProgress').textContent.includes('Parado pelo operador'));
+
+ assert.equal(await autoPage.locator('#kanbanOutputGrid [data-status="api"]').count(),0);
+ assert.equal(await autoPage.locator('#kanbanOutputGrid [data-status="interrupted"]').count(),1);
+ assert.equal(await autoPage.locator('#kanbanSummary').getAttribute('data-status'),'interrupted');
  assert.equal(await autoPage.evaluate(()=>autoBits),'0'.repeat(24));
  assert.equal(await autoPage.evaluate(()=>autoCommands.filter(x=>x.startsWith('OUT:')&&x!=='OUT:'+'0'.repeat(24)).length),1);
  assert.deepEqual(autoErrors,[]);
