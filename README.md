@@ -44,3 +44,6 @@ A vista superior foi substituída pelo componente THT frontal, com cúpula, flan
 
 ## Interface 0.5.4 — contraste ON/OFF
 Resina escura em OFF, núcleo brilhante em ON e desfoque gaussiano suave somente no halo. Mantidos geometria SVG, numeração, layout, comportamento dos botões e sincronização.
+
+## Interface 0.5.5 — identificação física dos LEDs
+Entradas exibidas de 01 a 16 em ordem crescente, associadas aos bits da resposta IN= em ordem inversa (LED 01 recebe a antiga entrada 16). Saídas 17 a 40 em ordem crescente, mantendo a ordem original dos 24 bits OUT (LED 17 é a antiga saída 1). Aparência, API, firmware e sincronização inalterados.

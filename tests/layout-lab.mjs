@@ -27,6 +27,8 @@ try{
   assert.equal(await page.locator('#inputs svg.lens').count(),16);
   assert.equal(await page.locator('#outputs button svg.lens').count(),24);
   assert.equal(await page.locator('#inputs button').count(),0);
+  assert.deepEqual(await page.locator('#inputs .led-number').allTextContents(),Array.from({length:16},(_,i)=>String(i+1).padStart(2,'0')));
+  assert.deepEqual(await page.locator('#outputs .led-number').allTextContents(),Array.from({length:24},(_,i)=>String(i+17)));
   assert.equal(await page.locator('#manual svg filter feGaussianBlur[stdDeviation="4"]').count(),40);
   assert.equal(await page.locator('#manual svg .led-glow[filter]').count(),40);
   assert.equal(await page.locator('#manual svg [filter]:not(.led-glow)').count(),0);
@@ -58,28 +60,39 @@ try{
  const page=await browser.newPage({viewport:{width:412,height:650}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
-   window.commands=[];window.failOut=false;window.holdWrite=false;
+   window.commands=[];window.failOut=false;window.holdWrite=false;window.inBits='1100000000000000';
    window.NativeLab={ready(){},chooseUsb(){},disconnect(){},copyLog(){},request(id,cmd){
      commands.push(cmd);
-     const result=cmd==='IN?'?['IN=1000000000000001']:cmd==='OUT?'?(failOut?['Comando desconhecido']:['OUT=100000000000000000000001']):cmd.startsWith('OUT:')?['OUT='+cmd.slice(4)]:['OK'];
+     const result=cmd==='IN?'?['IN='+inBits]:cmd==='OUT?'?(failOut?['Comando desconhecido']:['OUT=100000000000000000000001']):cmd.startsWith('OUT:')?['OUT='+cmd.slice(4)]:['OK'];
      if(holdWrite&&cmd.startsWith('OUT:')){window.releaseWrite=()=>LabHost.reply({id,ok:true,lines:result});return;}
      setTimeout(()=>LabHost.reply({id,ok:true,lines:result}),10);
    }};
  });
  await page.goto('file://'+process.cwd()+'/lab/index.html');
- const connect=()=>page.evaluate(()=>LabHost.state({connected:true,opening:false,nativeUsb:true,nativeVersion:'1.0.4',baud:115200,ending:'LF',version:'0.5.4',message:'USB conectado',sha:'abc'}));
- const disconnect=()=>page.evaluate(()=>LabHost.state({connected:false,opening:false,message:'USB desconectado',version:'0.5.4',sha:'abc'}));
+ const connect=()=>page.evaluate(()=>LabHost.state({connected:true,opening:false,nativeUsb:true,nativeVersion:'1.0.4',baud:115200,ending:'LF',version:'0.5.5',message:'USB conectado',sha:'abc'}));
+ const disconnect=()=>page.evaluate(()=>LabHost.state({connected:false,opening:false,message:'USB desconectado',version:'0.5.5',sha:'abc'}));
  await connect();
  await page.waitForFunction(()=>document.querySelectorAll('#outputs button.on').length===2&&document.querySelectorAll('#inputs .active').length===2);
  assert.deepEqual(await page.evaluate(()=>commands.slice(0,2)),['IN?','OUT?']);
  assert.equal(await page.evaluate(()=>commands.some(c=>c.startsWith('OUT:'))),false);
  assert.equal(await page.locator('#outputs button.unknown').count(),0);
  assert.equal(await page.locator('#outputs button.on').count(),2);
+ assert.deepEqual(await page.locator('#inputs .active .led-number').allTextContents(),['15','16']);
+ assert.deepEqual(await page.locator('#outputs button.on .led-number').allTextContents(),['17','40']);
+ assert.equal(await page.locator('#inputs .led').last().getAttribute('aria-label'),'Entrada 16: ligada');
+ assert.equal(await page.locator('#outputs button').first().getAttribute('aria-label'),'Saída 17: ligada');
+ // Validar todos os 16 bits individualmente: posição original j -> LED 16-j.
+ for(let j=0;j<16;j++){
+   await page.evaluate(j=>{window.inBits='0'.repeat(j)+'1'+'0'.repeat(15-j);},j);
+   await page.waitForFunction(j=>[...document.querySelectorAll('#inputs .active .led-number')].map(x=>Number(x.textContent)).join(',')===String(16-j),j);
+ }
+ await page.evaluate(()=>{window.inBits='1100000000000000';});
+ await page.waitForFunction(()=>document.querySelectorAll('#inputs .active').length===2);
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#outputs button.on .led-glow')).opacity==='1'&&getComputedStyle(document.querySelector('#inputs .active .led-glow')).opacity==='1');
  assert.equal(await page.locator('#outputs button:not(.on) .led-glow').first().evaluate(x=>getComputedStyle(x).opacity),'0');
  assert.equal(await page.locator('#inputs .led:not(.active) .led-glow').first().evaluate(x=>getComputedStyle(x).opacity),'0');
  await page.evaluate(()=>window.holdWrite=true);
- await page.locator('#outputs button').nth(1).click();
+ await page.getByRole('button',{name:'Saída 18: desligada',exact:true}).click();
  await page.waitForFunction(()=>typeof window.releaseWrite==='function');
  assert.equal(await page.locator('#outputs button').nth(1).evaluate(b=>b.classList.contains('pending')&&!b.classList.contains('on')),true);
  await page.evaluate(()=>{holdWrite=false;releaseWrite();});

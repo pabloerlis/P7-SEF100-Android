@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="sef100-lab-bridge" content="1">
-<meta name="sef100-lab-version" content="0.5.4">
+<meta name="sef100-lab-version" content="0.5.5">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SEF100 Lab</title>
 <style>
@@ -147,7 +147,7 @@ textarea{flex:1;min-height:35px;resize:none;white-space:pre-wrap;overflow-wrap:a
 <div class="subnav"><button data-settings-part="comm" class="active">Serial</button><button data-settings-part="api">API</button><button data-settings-part="about">Lab</button></div>
 <div class="card"><div id="settings-comm" class="panel"><h2>Comunicação</h2><p id="nativeHint" class="hint" hidden>Baud e terminador definidos na conexão nativa.</p><div class="field-grid"><label>Baud rate<input id="baud" type="number" min="300" max="2000000" placeholder="—"></label><label>Terminador<select id="ending"><option>LF</option><option>CRLF</option><option>CR</option></select></label><label>Timeout (ms)<input id="timeout" type="number" min="50" max="60000" value="1000"></label><label>IN? (ms)<input id="interval" type="number" min="25" max="250" value="100"></label></div><label><input id="syncOnConnect" type="checkbox" checked> Sincronizar saídas ao conectar</label><p class="hint short-hide">Ativo por padrão. Se OUT? não responder e a USB cair, desative esta opção e salve antes de reconectar.</p></div>
 <div id="settings-api" class="panel" hidden><h2>Comandos auxiliares</h2><label>ACK<input id="ackCommand" value="ACK?"></label><label>Consumo<input id="measureCommand" value="CURRENT?"></label><p class="hint short-hide">Sintaxe auxiliar configurável. IN? e OUT: preservados.</p></div>
-<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.4</b></p><p id="sha" class="muted"></p><button id="theme" class="full">Alternar tema claro/escuro</button><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
+<div id="settings-about" class="panel version-info" hidden><h2>SEF100 Lab</h2><p>APK <b id="nativeVersion">1.0</b> · Interface <b id="version">0.5.5</b></p><p id="sha" class="muted"></p><button id="theme" class="full">Alternar tema claro/escuro</button><p class="hint">Desconecte o USB e use o menu Lab para atualizar ou restaurar.</p></div>
 <button id="saveSettings" class="full primary">Salvar ajustes</button></div></section>
 </main>
 <script id="protocol">
@@ -223,9 +223,18 @@ function refresh(){
   $("outState").className="pill "+(outSyncPending?"warn":desired===null?"":desired!==confirmed||writePending?"warn":"ok");
   $("outRaw").textContent="OUT="+(confirmed??"—");
   $("outSummary").textContent=outSyncPending?"Consultando estado das saídas…":confirmed===null?"Estado desconhecido · não acionado pelo app":confirmed.split("").filter(x=>x==="1").length+"/24 bits em 1";
-  for(let i=0;i<24;i++){const b=outputs[i];if(!b)continue;const d=desired?.[i],c=confirmed?.[i];b.disabled=!allow;b.classList.toggle("on",c==="1");b.classList.toggle("unknown",c===undefined);b.classList.toggle("pending",d!==undefined&&d!==c);b.querySelector("span").textContent=d??"—";b.setAttribute("aria-pressed",c==="1"?"true":"false");b.setAttribute("aria-label","Saída "+(i+1)+": "+(c===undefined?"desconhecida":c==="1"?"ligada":"desligada")+(d!==undefined&&d!==c?", alteração pendente":""));}
+  for(let i=0;i<24;i++){const b=outputs[i];if(!b)continue;const d=desired?.[i],c=confirmed?.[i];b.disabled=!allow;b.classList.toggle("on",c==="1");b.classList.toggle("unknown",c===undefined);b.classList.toggle("pending",d!==undefined&&d!==c);b.querySelector("span").textContent=d??"—";b.setAttribute("aria-pressed",c==="1"?"true":"false");b.setAttribute("aria-label","Saída "+(i+17)+": "+(c===undefined?"desconhecida":c==="1"?"ligada":"desligada")+(d!==undefined&&d!==c?", alteração pendente":""));}
   $("inSummary").textContent=inputs===null?"Sem leitura recente":inputs.split("").filter(x=>x==="1").length+"/16 bits em 1";
-  for(let i=0;i<16;i++){if(leds[i]){leds[i].classList.toggle("active",inputs?.[i]==="1");leds[i].classList.toggle("unknown",inputs===null);leds[i].setAttribute("aria-label","Entrada "+(i+1)+": "+(inputs===null?"desconhecida":inputs[i]==="1"?"ligada":"desligada"));}}
+  // LEDs 01–16 em ordem visual crescente; entrada original 16 corresponde ao LED 01.
+  // Inverter somente a associação visual, mantendo intacta a resposta IN= recebida.
+  for(let i=0;i<16;i++){
+    if(leds[i]){
+      const bit=inputs?.[15-i];
+      leds[i].classList.toggle("active",bit==="1");
+      leds[i].classList.toggle("unknown",inputs===null);
+      leds[i].setAttribute("aria-label","Entrada "+(i+1)+": "+(bit===undefined?"desconhecida":bit==="1"?"ligada":"desligada"));
+    }
+  }
 }
 // Geometria da referência do operador: cúpula D=90, corpo cilíndrico,
 // flange de 104 e terminais assimétricos. Terminais encurtados para o painel.
@@ -243,7 +252,8 @@ function ledSvg(kind,index){
     on0:"#fff0dc",on1:"#ff4143",on2:"#ff141b",on3:"#bb000b",
     core:"#ffe0d2",halo:"#ff2331",reflection:"#ff9999"
   };
-  const n=String(index+1).padStart(2,"0");
+  // Identificação física: entradas 01–16, saídas 17–40, ambas crescentes.
+  const n=String(index+(green?1:17)).padStart(2,"0");
   const dome="M55 162 L55 85 A45 45 0 0 1 145 85 L145 162 Z";
   return '<svg class="lens" viewBox="32 25 136 240" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+
     '<defs>'+
