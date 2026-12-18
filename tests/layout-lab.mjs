@@ -12,7 +12,7 @@ try{
   await page.evaluate(()=>LabHost.state({connected:false,opening:false,nativeUsb:true,nativeVersion:'1.0.3',baud:115200,ending:'LF',version:'0.5.0',message:'USB desconectado',sha:'abc'}));
   for(const name of ['manual','board','meter','auto','serial','settings']){
    await page.locator('[data-page="'+name+'"]').click();
-   const selectors=name==='manual'?['[data-manual-part="out"]','[data-manual-part="in"]']:name==='auto'?['[data-auto-part="patterns"]','[data-auto-part="editor"]']:name==='settings'?['[data-settings-part="comm"]','[data-settings-part="api"]','[data-settings-part="about"]']:[];
+   const selectors=name==='manual'?['[data-manual-part="out"]','[data-manual-part="in"]']:name==='auto'?['[data-auto-part="patterns"]','[data-auto-part="editor"]','[data-auto-part="test"]']:name==='settings'?['[data-settings-part="comm"]','[data-settings-part="api"]','[data-settings-part="about"]']:[];
    for(const selector of [null,...selectors]){
     if(selector&&!(await page.locator(selector).isVisible()))continue;
     if(selector)await page.locator(selector).click();
@@ -126,4 +126,62 @@ try{
  console.log('Sincronização inicial IN?/OUT?, confirmação, desconexão e resposta OUT? inválida: OK.');
 
  console.log('Layout sem estouro de controles nas seis dimensões testadas.');
+
+ // Autoteste com ponte simulada: respostas físicas em loopback, divergência e parada.
+ const autoPage=await browser.newPage({viewport:{width:412,height:650}});
+ const autoErrors=[];autoPage.on('pageerror',e=>autoErrors.push(e.message));
+ autoPage.on('dialog',d=>d.accept());
+ await autoPage.addInitScript(()=>{
+   window.autoCommands=[];window.autoModel='P7';window.autoBits='0'.repeat(24);
+   window.autoFault=false;window.autoAck='LOW';window.autoHold=false;
+   window.NativeLab={ready(){},chooseUsb(){},disconnect(){},copyLog(){},request(id,cmd){
+     autoCommands.push(cmd);let lines;
+     if(cmd==='MODEL?')lines=['MODEL='+autoModel];
+     else if(cmd.startsWith('MODEL:')){autoModel=cmd.slice(6);lines=['OK'];}
+     else if(cmd==='ACK?')lines=['ACK:'+autoAck];
+     else if(cmd==='OUT?')lines=['OUT='+autoBits];
+     else if(cmd.startsWith('OUT:')){autoBits=cmd.slice(4);lines=['OUT='+autoBits];}
+     else if(cmd==='IN?'){const b=autoBits.slice(0,16);lines=['IN='+(autoFault?(b[0]==='1'?'0':'1')+b.slice(1):b)];}
+     else lines=['ERROR'];
+     const reply=()=>LabHost.reply({id,ok:true,lines});
+     if(autoHold&&cmd.startsWith('OUT:')&&autoBits!=='0'.repeat(24)){window.autoRelease=reply;return;}
+     setTimeout(reply,2);
+   }};
+ });
+ await autoPage.goto('file://'+process.cwd()+'/lab/index.html');
+ await autoPage.evaluate(()=>LabHost.state({connected:true,opening:false,nativeUsb:true,nativeVersion:'1.0.4',baud:115200,ending:'LF',version:'0.5.8',message:'USB conectado',sha:'abc'}));
+ await autoPage.waitForFunction(()=>!document.querySelector('#outRead').disabled);
+ await autoPage.locator('[data-page="auto"]').click();
+ await autoPage.locator('[data-auto-part="test"]').click();
+ await autoPage.locator('#autotestDelay').fill('25');
+ await autoPage.locator('#autotestMode').selectOption('full');
+ await autoPage.locator('#runProgram').click();
+ await autoPage.waitForFunction(()=>document.querySelector('#autotestProgress').textContent.includes('68/68 · Concluído'),null,{timeout:30000});
+ assert.match(await autoPage.locator('#autotestReport').textContent(),/MODELO P2: APROVADO NO LOOPBACK/);
+ assert.match(await autoPage.locator('#autotestReport').textContent(),/MODELO P12: APROVADO NO LOOPBACK/);
+ assert.match(await autoPage.locator('#autotestReport').textContent(),/8\/8 confirmações da API/);
+ assert.equal(await autoPage.evaluate(()=>autoBits),'0'.repeat(24));
+ assert.deepEqual(await autoPage.evaluate(()=>autoCommands.filter(x=>x.startsWith('MODEL:'))),['MODEL:P2','MODEL:P6','MODEL:P7','MODEL:P12']);
+ await autoPage.evaluate(()=>{window.autoFault=true;});
+ await autoPage.locator('#autotestMode').selectOption('inputs');
+ await autoPage.locator('#runProgram').click();
+ await autoPage.waitForFunction(()=>document.querySelector('#autotestProgress').textContent.includes('35/35 · Concluído com falhas'),null,{timeout:30000});
+ assert.match(await autoPage.locator('#autotestReport').textContent(),/Entradas com divergência: 16/);
+ assert.equal(await autoPage.evaluate(()=>autoBits),'0'.repeat(24));
+ await autoPage.evaluate(()=>{window.autoFault=false;window.autoAck='HIGH';window.autoCommands=[];});
+ await autoPage.locator('#autotestMode').selectOption('ack');
+ await autoPage.locator('#runProgram').click();
+ await autoPage.waitForFunction(()=>document.querySelector('#autotestProgress').textContent.includes('1/1 · Concluído com falhas'));
+ assert.equal(await autoPage.evaluate(()=>autoCommands.some(x=>x.startsWith('OUT:')||x.startsWith('MODEL:'))),false);
+ await autoPage.evaluate(()=>{window.autoAck='LOW';window.autoHold=true;window.autoCommands=[];});
+ await autoPage.locator('#autotestMode').selectOption('outputs');
+ await autoPage.locator('#runProgram').click();
+ await autoPage.waitForFunction(()=>typeof autoRelease==='function');
+ await autoPage.locator('#stopProgram').click();
+ await autoPage.evaluate(()=>{window.autoHold=false;autoRelease();});
+ await autoPage.waitForFunction(()=>document.querySelector('#autotestProgress').textContent.includes('Parado pelo operador'));
+ assert.equal(await autoPage.evaluate(()=>autoBits),'0'.repeat(24));
+ assert.equal(await autoPage.evaluate(()=>autoCommands.filter(x=>x.startsWith('OUT:')&&x!=='OUT:'+'0'.repeat(24)).length),1);
+ assert.deepEqual(autoErrors,[]);
+ await autoPage.close();
 }finally{await browser.close();}

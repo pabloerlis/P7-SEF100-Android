@@ -50,3 +50,6 @@ Entradas exibidas de 01 a 16 em ordem crescente, associadas aos bits da resposta
 
 ## Interface 0.5.6 — associação inversa das saídas
 LED 17 corresponde à posição original 24 de OUT, LED 40 à posição original 1. A associação inversa vale para indicação confirmada, pendência e toque. O vetor serial continua na ordem original; nenhuma inversão global de OUT, alteração de programas ou mudança de firmware. Entradas 01–16 e demais funções preservadas.
+
+## Interface 0.5.8 — Autoteste por realimentação
+Em Testes > Autoteste: completo (68 etapas, além da inicialização), modelos P2/P6/P7/P12 com ACK, ACK atual somente leitura, entradas e saídas restantes. OUT 40–25 liga a IN 16–01, na mesma ordem serial; OUT 24–17 não possui retorno físico. A polaridade é selecionável (direta por padrão), espera padrão 100 ms (25–2000). Os modos de escrita exigem MODEL? válido e ACK LOW antes de iniciar, confirmam cada OUT= e param em erro de protocolo; divergências de loopback são registradas. O teste completo termina no modelo P12. Em conclusão normal, solicita 24 zeros; em parada controlada, apenas se a sessão e o modelo estiverem confirmados. Sem repetição de escrita em falha de transporte. Não comprova desenergização física. Testar em bancada isolada; sintaxe de MODEL e ACK e polaridade/tempo precisam de confirmação física.

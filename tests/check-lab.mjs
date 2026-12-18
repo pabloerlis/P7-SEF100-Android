@@ -28,3 +28,24 @@ assert.equal(P.metrics(['24 V; 185 mA; 4.4 W']).a,185);
 assert.equal(P.metrics(['24 V 5 V']).v,null);
 assert.equal(P.metrics(['185']).a,null);
 console.log('Protocolo TEXTO, padrões, programas e sintaxe JS: OK');
+
+vm.runInContext('this.A=AutoTest;',ctx);
+const A=ctx.A;
+assert.equal(A.plan('full').length,68);
+assert.equal(A.plan('models').filter(x=>x.kind==='model').map(x=>x.model).join(','),'P2,P6,P7,P12');
+assert.equal(A.plan('ack').length,1);
+assert.equal(A.plan('inputs').filter(x=>x.kind==='loop').length,34);
+for(const x of A.plan('full').filter(x=>x.kind==='loop'))assert.equal(x.bits.slice(16),'00000000');
+for(const [i,x] of A.plan('outputs').filter(x=>x.kind==='output').entries())assert.equal(x.bits,'0'.repeat(16+i)+'1'+'0'.repeat(7-i));
+for(let i=0;i<16;i++){
+ const b='0'.repeat(i)+'1'+'0'.repeat(15-i);
+ const x=A.differences('0'.repeat(16),b)[0];
+ assert.equal(x.input,16-i);assert.equal(x.output,40-i);
+}
+assert.equal(A.expected('10'.repeat(8)+'0'.repeat(8),'direct'),'10'.repeat(8));
+assert.equal(A.expected('10'.repeat(8)+'0'.repeat(8),'inverted'),'01'.repeat(8));
+assert.equal(A.ack(['ACK:LOW','ACK=HIGH']),null);
+assert.equal(A.ack(['ACKn=LOW']),'LOW');
+assert.equal(A.model(['MODEL=P2','P7']),null);
+assert.equal(A.model(['MODEL:P12']),'P12');
+console.log('Plano de autoteste, polaridade e mapeamento físico: OK');
