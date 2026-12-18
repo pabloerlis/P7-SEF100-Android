@@ -31,6 +31,8 @@ Registro cumulativo de problemas, evidências, decisões, correções e validaç
 
 | S11 | Lab 1.0.4 / UI 0.5.5 | Identificação física dos LEDs em ordem crescente de 01 a 40 | Entradas 01–16 com associação invertida: posição original 1 → LED 16, posição original 16 → LED 01. Saídas 17–40 com associação original preservada: saída 1 → LED 17, saída 24 → LED 40. Alteração de identificação SVG, acessibilidade e associação visual IN; API, vetores OUT, geometria e sincronização preservados. | Implementado; testes de mapeamento individual e validação em bancada pendentes. |
 
+| S12 | Lab 1.0.4 / UI 0.5.6 | Corrigir associação física das 24 saídas | Inverter exclusivamente o mapeamento entre LEDs 17–40 e posições do vetor OUT: LED 17 corresponde ao último bit, LED 40 ao primeiro. Aplicar a mesma função de índice na confirmação, pendência e toque. Entradas e numeração crescentes preservadas. | Implementado; testes de mapeamento individual e validação em bancada pendentes. |
+
 ## Regras para preservar as soluções
 
 - Não substituir a seleção USB nativa por dependência exclusiva da WebView.

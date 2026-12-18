@@ -47,3 +47,6 @@ Resina escura em OFF, núcleo brilhante em ON e desfoque gaussiano suave somente
 
 ## Interface 0.5.5 — identificação física dos LEDs
 Entradas exibidas de 01 a 16 em ordem crescente, associadas aos bits da resposta IN= em ordem inversa (LED 01 recebe a antiga entrada 16). Saídas 17 a 40 em ordem crescente, mantendo a ordem original dos 24 bits OUT (LED 17 é a antiga saída 1). Aparência, API, firmware e sincronização inalterados.
+
+## Interface 0.5.6 — associação inversa das saídas
+LED 17 corresponde à posição original 24 de OUT, LED 40 à posição original 1. A associação inversa vale para indicação confirmada, pendência e toque. O vetor serial continua na ordem original; nenhuma inversão global de OUT, alteração de programas ou mudança de firmware. Entradas 01–16 e demais funções preservadas.
